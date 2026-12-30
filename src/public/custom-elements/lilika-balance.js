@@ -36,6 +36,8 @@ function esc(value) {
 
 // Only a web address may become a link (the CMS is edited by people: never trust javascript: or data:).
 const safeHref = (url) => (typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim()) ? url.trim() : '');
+// A page of this site: on the test site (?rc=test-site) it must be opened on the test site too.
+const siteHref = (url) => (safeHref(url) && /[?&]rc=test-site(&|$)/.test(window.location.search) ? `${safeHref(url)}?rc=test-site` : safeHref(url));
 // The card payment page of the same site: a path like /payer?ref=...&key=..., never another address.
 const safePath = (url) => (typeof url === 'string' && /^\/[A-Za-z0-9_-]+\?[A-Za-z0-9_=&%.-]+$/.test(url.trim()) ? url.trim() : '');
 // On the test site (?rc=test-site) the next page must be opened on the test site too.
@@ -448,7 +450,7 @@ class LilikaBalance extends HTMLElement {
           : 'Cette réservation a été annulée. Contactez Lilika pour toute question.'
       }</p></div>`;
     }
-    const info = safeHref(data.infoUrl) ? `<p class="hint"><a class="link" href="${esc(safeHref(data.infoUrl))}" target="_blank" rel="noopener">Informations pratiques sur le séjour</a></p>` : '';
+    const info = siteHref(data.infoUrl) ? `<p class="hint"><a class="link" href="${esc(siteHref(data.infoUrl))}" target="_blank" rel="noopener">Informations pratiques sur le séjour</a></p>` : '';
     this._setMain(`<h2>${esc(titles[data.state] || titles.closed)}</h2>
       <p class="sub">${hello} le détail de la réservation <strong>${ref}</strong>.</p>${trip}${body}${info}`);
   }

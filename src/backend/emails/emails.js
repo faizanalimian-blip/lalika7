@@ -2,7 +2,7 @@
 // A missing template, a missing address or a failed send is logged and never breaks the action:
 // the booking is already saved in the CMS before any e-mail is tried.
 import { contacts, triggeredEmails } from 'wix-crm-backend';
-import { formatDateRange, formatLongDate, formatMoney, toWebUrl } from 'backend/shared/format';
+import { formatDateRange, formatLongDate, formatMoney, tripPageUrl } from 'backend/shared/format';
 import { balancePath, payPath, ensureBalanceKey } from 'backend/payments/balance';
 import { METHOD_IN_SENTENCE, METHOD_LABELS, instructionsWithDocument } from 'backend/payments/paymentMethods';
 
@@ -53,7 +53,7 @@ export const datesInSentence = (trip) => {
 };
 
 // The page of the trip (technical sheet, terms, insurance). The home page when a trip has none.
-export const tripInfoUrl = (trip) => toWebUrl(trip.detailPageUrl) || SITE_URL;
+export const tripInfoUrl = (trip) => tripPageUrl(trip) || SITE_URL;
 
 export const bookingUrl = (slug) => `${SITE_URL}${BOOKING_PATH}?trip=${encodeURIComponent(slug)}`;
 

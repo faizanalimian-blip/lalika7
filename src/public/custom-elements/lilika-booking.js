@@ -67,6 +67,8 @@ function esc(value) {
 
 // Only a web address may become a link (the CMS is edited by people: never trust javascript: or data:).
 const safeHref = (url) => (typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim()) ? url.trim() : '');
+// A page of this site: on the test site (?rc=test-site) it must be opened on the test site too.
+const siteHref = (url) => (safeHref(url) && /[?&]rc=test-site(&|$)/.test(window.location.search) ? `${safeHref(url)}?rc=test-site` : safeHref(url));
 const linkButton = (url, label, kind = '') =>
   safeHref(url) ? `<a class="btn ${kind}" href="${esc(safeHref(url))}" target="_blank" rel="noopener">${esc(label)}</a>` : '';
 
@@ -840,7 +842,7 @@ class LilikaBooking extends HTMLElement {
         <div class="meta"><div>${icon('calendar', 18)}<span>${esc(trip.dates)}</span></div>
           ${trip.place ? `<div>${icon('pin', 18)}<span>${esc(trip.place)}</span></div>` : ''}
           ${trip.level ? `<div>${icon('mountain', 18)}<span>${esc(trip.level)}</span></div>` : ''}</div>
-        ${safeHref(trip.infoUrl) ? `<a class="sum-link" href="${esc(safeHref(trip.infoUrl))}" target="_blank" rel="noopener">Voir la page du séjour</a>` : ''}
+        ${siteHref(trip.infoUrl) ? `<a class="sum-link" href="${esc(siteHref(trip.infoUrl))}" target="_blank" rel="noopener">Voir la page du séjour</a>` : ''}
         ${rows}</div></div>`;
     const image = this._summary.querySelector('.sum-art img');
     if (image) {
@@ -1426,7 +1428,7 @@ class LilikaBooking extends HTMLElement {
         <p class="hint">Indiquez cette référence lors de votre règlement.</p>`;
     const docLinks =
       linkButton(result.document && result.document.url, result.document && result.document.label) +
-      linkButton(result.infoUrl, 'Fiche technique, CGV et assurances', 'secondary');
+      linkButton(siteHref(result.infoUrl), 'Fiche technique, CGV et assurances', 'secondary');
 
     this._main.innerHTML = `<div class="confirm"><div class="confirm-icon">${icon(paid ? 'check' : 'clock', 34)}</div>
         ${intro}</div>

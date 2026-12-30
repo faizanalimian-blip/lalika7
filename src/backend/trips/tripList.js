@@ -82,7 +82,6 @@ export function toTripCard(trip, options) {
     slug: trip.slug,
     title: trip.title,
     image: trip.image,
-    detailPageUrl: trip.detailPageUrl,
     level: trip.level,
     activity: trip.activity,
     dates: formatDateRange(start, end),

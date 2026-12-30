@@ -2,7 +2,7 @@ import { Permissions, webMethod } from 'wix-web-module';
 import { answer } from 'backend/shared/answer';
 import wixData from 'wix-data';
 import { mediaManager } from 'wix-media-backend';
-import { formatDateRange, formatMoney, isFromToday, toStaticImageUrl, toWebUrl } from 'backend/shared/format';
+import { formatDateRange, formatMoney, isFromToday, toStaticImageUrl, tripPageUrl } from 'backend/shared/format';
 import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
 import { getSettings } from 'backend/shared/settings';
 import { METHOD_LABELS, documentFor, instructionsFor } from 'backend/payments/paymentMethods';
@@ -66,8 +66,8 @@ export const getBookingConfig = webMethod(Permissions.Anyone, async (slug) => an
       place: [trip.location, trip.lodging].filter(Boolean).join(' · '),
       level: trip.level || '',
       image: toStaticImageUrl(trip.image),
-      // The page of the trip (technical sheet, terms, insurance) that already exists on the site.
-      infoUrl: toWebUrl(trip.detailPageUrl),
+      // The page of the trip (technical sheet, terms, insurance).
+      infoUrl: tripPageUrl(trip),
       placesLeft,
       isFull: placesLeft <= 0
     },

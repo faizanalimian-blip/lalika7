@@ -109,6 +109,11 @@ export function toWebUrl(value) {
   return /^https?:\/\/\S+$/i.test(text) ? text : '';
 }
 
+// The public page of a trip (the dynamic page "Detail"). The same address is built in public/links.js for the buttons.
+export function tripPageUrl(trip) {
+  return trip && trip.slug ? `https://www.lilika.fr/sejour/${encodeURIComponent(trip.slug)}` : '';
+}
+
 // A Wix document field holds "wix:document://v1/ugd/<fileId>.pdf/<fileName>". A file of the Media
 // Manager is public at /_files/ugd/<fileId>.pdf and that address does not expire, unlike a download
 // link, so it is safe inside an e-mail. An ordinary web address is kept as it is.

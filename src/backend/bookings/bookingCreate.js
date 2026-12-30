@@ -1,7 +1,7 @@
 // Creates a booking: checks, price, places, coupon, participants, e-mails. Called by the web method createBooking
 // (backend/bookings/bookings.web.js) and by the test run (backend/runTests.js).
 import wixData from 'wix-data';
-import { formatDateRange, formatLongDate, toDate, toDateOnly, toWebUrl } from 'backend/shared/format';
+import { formatDateRange, formatLongDate, toDate, toDateOnly, tripPageUrl } from 'backend/shared/format';
 import { couponTakenBefore } from 'backend/bookings/coupons';
 import { calculateQuote, loadBookingContext } from 'backend/bookings/pricing';
 import { countParticipants, getActiveBookings, getManualPlaces, syncPlacesBooked } from 'backend/bookings/places';
@@ -287,7 +287,7 @@ export async function saveBooking(payload = {}, { sendEmails = true } = {}) {
     instructions: instructionsFor(settings, method),
     document: documentFor(settings, method),
     payUrl,
-    infoUrl: toWebUrl(trip.detailPageUrl),
+    infoUrl: tripPageUrl(trip),
     holdDays: Number(settings.holdDays),
     holdUntilText: formatLongDate(holdUntil),
     display: quote.display

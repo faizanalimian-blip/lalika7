@@ -6,7 +6,7 @@
 import crypto from 'crypto';
 import wixData from 'wix-data';
 import { BOOKINGS, TRIPS, getLead, getRow, updateBooking } from 'backend/bookings/bookingData';
-import { formatDateRange, formatLongDate, formatMoney, toWebUrl } from 'backend/shared/format';
+import { formatDateRange, formatLongDate, formatMoney, tripPageUrl } from 'backend/shared/format';
 import { METHOD_LABELS, documentFor, instructionsFor } from 'backend/payments/paymentMethods';
 import { getSettings } from 'backend/shared/settings';
 import { isCardReady } from 'backend/payments/systempayConfig';
@@ -164,7 +164,7 @@ export async function loadBalanceView(request = {}) {
     methodLabel: METHOD_LABELS[method] || '',
     instructions: owes ? instructionsFor(settings, METHOD_LABELS[method] ? method : 'transfer') : '',
     document: owes ? documentFor(settings, method) : null,
-    infoUrl: trip ? toWebUrl(trip.detailPageUrl) : '',
+    infoUrl: tripPageUrl(trip),
     // The card button: only when something is due and the Systempay secrets are set (see systempayConfig.js).
     canPayByCard: false,
     payUrl: ''

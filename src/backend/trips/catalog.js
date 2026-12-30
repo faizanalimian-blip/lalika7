@@ -5,7 +5,7 @@
 // Photos and PDF files: the dashboard sends an address pasted from the Wix Media Manager. It is turned into
 // the form the CMS keeps ("wix:image://..." / "wix:document://..."). An address that is already what the
 // row holds is kept untouched, so nothing is lost by saving.
-import { toStaticFileUrl, toStaticImageUrl, toWebUrl } from 'backend/shared/format';
+import { toStaticFileUrl, toStaticImageUrl } from 'backend/shared/format';
 
 export const LIMITS = {
   title: 120,
@@ -243,11 +243,6 @@ export function cleanTripInput(input) {
     throw new Error(`Description : ${LIMITS.description} caractères au plus.`);
   }
 
-  const typedInfo = text(source.detailPageUrl);
-  if (typedInfo && !toWebUrl(typedInfo)) {
-    throw new Error("Page d'information : adresse web complète (https://...).");
-  }
-
   const fields = {
     title,
     activity: shortText(source.activity, 'Activité'),
@@ -261,7 +256,6 @@ export function cleanTripInput(input) {
     description,
     totalPlaces,
     manualPlacesTaken,
-    detailPageUrl: typedInfo,
     published: source.published === true || source.published === 'true'
   };
   if (!id) {

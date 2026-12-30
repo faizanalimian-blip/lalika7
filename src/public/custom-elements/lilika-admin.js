@@ -199,8 +199,6 @@ const EN = {
   'Photo du séjour (adresse)': 'Trip photo (address)',
   'Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.': 'Add the photo in the Wix media manager, copy its address (https://static.wixstatic.com/...) and paste it here.',
   'Description (facultatif)': 'Description (optional)',
-  "Page d'information (adresse)": 'Information page (address)',
-  "Page du site avec la fiche technique, les assurances et les conditions. Laissez vide s'il n'y en a pas.": 'Page of the site with the technical sheet, the insurance and the terms. Leave empty if there is none.',
   "Filtres de la page d'accueil (facultatif)": 'Home page filters (optional)',
   "Ces choix servent aux listes déroulantes de la page des séjours. Cochez ce qui s'applique à ce séjour.": 'These choices feed the dropdowns of the trips page. Tick what applies to this trip.',
   'Autres valeurs (séparées par des virgules)': 'Other values (separated by commas)',
@@ -281,7 +279,6 @@ const EN = {
   'Date de début : choisissez un jour valide.': 'Start date: choose a valid day.',
   'Date de fin : choisissez un jour valide.': 'End date: choose a valid day.',
   'La date de fin ne peut pas être avant la date de début.': 'The end date cannot be before the start date.',
-  "Page d'information : adresse web complète (https://...).": 'Information page: a complete web address (https://...).',
   'Ajoutez au moins une formule (un prix) avant de rendre le séjour visible.': 'Add at least one option (a price) before making the trip visible.',
   'Type : pourcentage du prix ou montant fixe par personne.': 'Type: percentage of the price or fixed amount per person.',
   'Pourcentage : un nombre supérieur à 0 et au plus 100.': 'Percentage: a number above 0 and at most 100.',
@@ -1693,7 +1690,6 @@ class LilikaAdmin extends HTMLElement {
       totalPlaces: String(trip.totalPlaces),
       manualPlacesTaken: String(trip.manualPlacesTaken),
       published: trip.published,
-      detailPageUrl: trip.detailPageUrl,
       techSheetPdf: trip.techSheetPdfUrl,
       startTime: trip.startTime,
       startPlace: trip.startPlace,
@@ -1934,7 +1930,6 @@ class LilikaAdmin extends HTMLElement {
         <label class="field"><span>${t('Photo du séjour (adresse)')}</span><input data-f="image" id="e-image" value="${esc(draft.image)}" placeholder="https://static.wixstatic.com/media/..." autocomplete="off"><small>${t("Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.")}</small></label>
         <div class="photo" id="e-photo"></div>
         <label class="field"><span>${t('Description (facultatif)')}</span><textarea data-f="description" id="e-description" maxlength="5000">${esc(draft.description)}</textarea></label>
-        <label class="field"><span>${t("Page d'information (adresse)")}</span><input data-f="detailPageUrl" id="e-detailPageUrl" value="${esc(draft.detailPageUrl)}" placeholder="https://www.lilika.fr/..." autocomplete="off"><small>${t("Page du site avec la fiche technique, les assurances et les conditions. Laissez vide s'il n'y en a pas.")}</small></label>
         <h4>${t('Page du séjour (facultatif)')}</h4>
         <div class="form-row">${text('startTime', 'Heure de début', ' placeholder="9h30"')}${text('startPlace', 'Lieu de rendez-vous')}</div>
         <div class="form-row">${text('endTime', 'Heure de fin', ' placeholder="16h00"')}${text('endPlace', 'Lieu de fin')}</div>
@@ -2024,7 +2019,6 @@ class LilikaAdmin extends HTMLElement {
       totalPlaces: draft.totalPlaces,
       manualPlacesTaken: draft.manualPlacesTaken,
       published: draft.published,
-      detailPageUrl: draft.detailPageUrl,
       techSheetPdf: draft.techSheetPdf,
       startTime: draft.startTime,
       startPlace: draft.startPlace,
