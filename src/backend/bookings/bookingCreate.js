@@ -139,9 +139,9 @@ async function cancelBooking(booking, reason) {
  * booking checks whether it still fits counting the older ones first. The newest one that
  * does not fit is cancelled, so the trip is never oversold.
  *
- * `sendEmails` is false only for the test run of backend/runTests.js; the web method never passes it.
+ * `sendEmails` and `adminEmail` are only for the test runs of backend/runTests.js; the web method never passes them.
  */
-export async function saveBooking(payload = {}, { sendEmails = true } = {}) {
+export async function saveBooking(payload = {}, { sendEmails = true, adminEmail = '' } = {}) {
   const people = (Array.isArray(payload.participants) ? payload.participants.slice(0, 50) : []).map(cleanPerson);
   const context = await loadBookingContext(payload, { email: people.length ? people[0].email : '' });
   const { trip, option, insurance, settings } = context;
@@ -273,7 +273,7 @@ export async function saveBooking(payload = {}, { sendEmails = true } = {}) {
     holdDays: Number(settings.holdDays)
   };
   if (sendEmails) {
-    await sendBookingCreatedEmails(emailDetails, { adminEmail: settings.notifyEmail });
+    await sendBookingCreatedEmails(emailDetails, { adminEmail: adminEmail || settings.notifyEmail });
   }
 
   return {

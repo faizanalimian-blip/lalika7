@@ -70,8 +70,18 @@ async function findOrCreateContact({ email, firstName, lastName, phone }) {
   }
 }
 
+// What was sent since the server started (template and yes/no, never an address), for the reports of backend/runTests.js.
+export const sentEmails = [];
+
 /** Sends one triggered email. Returns true when Wix took it, false when it was skipped or failed. */
 export async function sendEmail(templateKey, recipient, variables) {
+  const sent = await handToWix(templateKey, recipient, variables);
+  sentEmails.push({ template: templateKey, sent });
+  sentEmails.splice(0, sentEmails.length - 50);
+  return sent;
+}
+
+async function handToWix(templateKey, recipient, variables) {
   const id = EMAIL_TEMPLATES[templateKey];
   if (!id) {
     console.warn(`[emails] unknown template key "${templateKey}", e-mail skipped`);

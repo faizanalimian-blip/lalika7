@@ -2,7 +2,8 @@
 // No parameters. Start with testAll. Read "result" first, then "steps": the first step with PROBLEM is the cause.
 //
 // This is a plain .js file, not a .web.js file: the website and its visitors cannot call it.
-// No e-mail is sent and no money moves. test4 makes a real booking row and removes it at the end.
+// No money moves. testAll sends no e-mail. test4 makes a real booking row and removes it at the end.
+// test6BookingEmails and test7OtherEmails send REAL e-mails, to MY_EMAIL only: run them on their own.
 // The Run button works on the sandbox data: when it has no trips at all, test4 makes a temporary one and removes it.
 // Never returned: secret values, link keys, form tokens, customer data.
 import wixData from 'wix-data';
@@ -17,6 +18,10 @@ import { getSettings } from 'backend/shared/settings';
 import { isFromToday } from 'backend/shared/format';
 import { loadUpcomingTrips } from 'backend/trips/tripList';
 import { loadTripDetail } from 'backend/trips/tripDetail';
+import { sendBalanceReminderEmail, sendHoldExpiredEmail, sendHoldExpiringEmail, sendWaitlistSpotEmail, sentEmails } from 'backend/emails/emails';
+
+// Who receives the e-mails of test6 and test7: the developer, never the client.
+const MY_EMAIL = 'faizanalimian@gmail.com';
 
 const TEST_COUPON = 'TEST10';
 // Rows with this address are made by test4 only, and only they are removed.
@@ -111,8 +116,11 @@ async function removeTestTrips() {
   return items.length;
 }
 
-async function removeTestRows() {
-  const { items } = await wixData.query('Bookings').eq('leadEmail', TEST_EMAIL).limit(50).find({ suppressAuth: true });
+async function removeTestRows(field, value) {
+  if (!value) {
+    return 0;
+  }
+  const { items } = await wixData.query('Bookings').eq(field, value).limit(50).find({ suppressAuth: true });
   for (const booking of items) {
     const payments = await wixData.query('Payments').eq('booking', booking._id).limit(50).find({ suppressAuth: true });
     for (const payment of payments.items) {
@@ -143,9 +151,18 @@ async function acceptedAnswer(reference, cents) {
   return { rawAnswer, hash: hmacSha256Hex(config.hmacKey, rawAnswer), hashAlgorithm: 'sha256_hmac' };
 }
 
-/** The whole way: booking with TEST10, card page, balance page, accepted payment recorded. The test rows are then removed. */
-export async function test4FullCardBooking() {
-  const { step, finish } = newReport('4 full card booking');
+// The whole way: booking with TEST10, card page, balance page, accepted payment recorded. The test rows are then removed.
+// With `emails`, the booking is in the name of MY_EMAIL and every e-mail of a normal booking is really sent there.
+async function runCardBooking(name, { emails = false } = {}) {
+  const { step, finish } = newReport(name);
+  const email = emails ? MY_EMAIL : TEST_EMAIL;
+  const mailStep = (label, templates, from) =>
+    step(label, async () => {
+      const results = sentEmails.slice(from);
+      const failed = templates.filter((template) => !results.some((one) => one.template === template && one.sent));
+      need(!failed.length, `not taken by Wix: ${failed.join(', ')} (the reason is in the console)`);
+      return `${templates.length} sent, look in the inbox and the spam folder`;
+    });
   let trip;
   let option;
   let link;
@@ -172,18 +189,22 @@ export async function test4FullCardBooking() {
     }));
   if (go) {
     try {
+      const mailsBefore = sentEmails.length;
       const saved = await step('save the booking', async () => {
         const { coupon } = await loadCoupon(TEST_COUPON);
-        const person = { firstName: 'Test', lastName: 'Automatique', email: TEST_EMAIL, phone: '0600000000', emergencyName: 'Test', emergencyPhone: '0600000000' };
+        const person = { firstName: 'Test', lastName: 'Automatique', email, phone: '0600000000', emergencyName: 'Test', emergencyPhone: '0600000000' };
         const result = await saveBooking(
           { tripId: trip._id, optionId: option._id, participants: [person], paymentMode: 'deposit', paymentMethod: 'card', acceptedTerms: true, couponCode: coupon ? TEST_COUPON : '' },
-          { sendEmails: false }
+          { sendEmails: emails, adminEmail: MY_EMAIL }
         );
         const query = result.payUrl.split('?')[1].split('&').map((pair) => decodeURIComponent(pair.split('=')[1]));
         link = { reference: query[0], key: query[1] };
         return `${result.reference}, total ${result.display.total}, to pay now ${result.display.dueNow}${coupon ? `, with ${TEST_COUPON}` : ', without coupon'}`;
       });
       if (saved) {
+        if (emails) {
+          await mailStep('e-mails of a new booking: to the customer and to the admin', ['bookingPending', 'adminNewBooking'], mailsBefore);
+        }
         await step('Systempay gives a card form', async () => {
           const form = await startCardPayment(link);
           return `${form.amountText}, mode ${form.mode}`;
@@ -196,21 +217,52 @@ export async function test4FullCardBooking() {
           const find = async () => (await wixData.query('Bookings').eq('reference', link.reference).limit(1).find({ suppressAuth: true })).items[0];
           const before = await find();
           const request = { ...link, ...(await acceptedAnswer(link.reference, Math.round(before.dueNow * 100))) };
-          const first = await confirmCardReturn(request, { sendEmails: false });
+          const first = await confirmCardReturn(request, { sendEmails: emails });
           need(first.outcome === 'paid', `the payment was not recorded, outcome ${first.outcome}`);
-          await confirmCardReturn(request, { sendEmails: false });
+          await confirmCardReturn(request, { sendEmails: emails });
           const after = await find();
           need(Math.abs(after.amountPaid - before.dueNow) < 0.005, `amount paid ${after.amountPaid} instead of ${before.dueNow}`);
           return `status ${after.status}`;
         });
+        if (emails) {
+          await mailStep('e-mail of the payment', ['paymentReceived'], mailsBefore);
+        }
       }
     } finally {
-      await step('remove the test booking', async () => `${await removeTestRows()} removed`);
+      await step('remove the test booking', async () => `${emails ? await removeTestRows('reference', link && link.reference) : await removeTestRows('leadEmail', TEST_EMAIL)} removed`);
     }
   }
   if (madeTrip) {
     await step('remove the temporary trip', async () => `${await removeTestTrips()} removed`);
   }
+  return finish();
+}
+
+export async function test4FullCardBooking() {
+  return runCardBooking('4 full card booking');
+}
+
+/**
+ * REAL E-MAILS to MY_EMAIL, like a customer who books and pays by card: "Votre place est réservée", the message to
+ * the admin "Nouvelle inscription Lilika", then "Votre acompte est bien reçu". The booking is removed at the end, so
+ * the personal links inside these e-mails do not work.
+ */
+export async function test6BookingEmails() {
+  return runCardBooking('6 booking e-mails', { emails: true });
+}
+
+/** REAL E-MAILS to MY_EMAIL: the four that normally leave later, by themselves. Nothing is written in the CMS. */
+export async function test7OtherEmails() {
+  const { step, finish } = newReport('7 other e-mails');
+  const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
+  const trip = { title: TEST_TRIP, slug: TEST_SLUG, startDate: day(38).toISOString().slice(0, 10), endDate: day(40).toISOString().slice(0, 10) };
+  const lead = { firstName: 'Test', lastName: 'Automatique', email: MY_EMAIL, phone: '' };
+  const booking = { reference: 'LLK-TEST', paymentMethod: 'transfer', dueNow: 87, amountPaid: 0, balanceDue: 203, balanceDueDate: day(7), holdUntil: day(2), balanceKey: '0'.repeat(64) };
+  const send = (label, work) => step(label, async () => need(await work(), 'not taken by Wix (the reason is in the console)'));
+  await send('Votre place expire bientôt', async () => sendHoldExpiringEmail({ booking, trip, lead, settings: await getSettings() }));
+  await send('Votre place a été libérée', () => sendHoldExpiredEmail({ booking, trip, lead }));
+  await send('Le solde de votre séjour est à régler', () => sendBalanceReminderEmail({ booking, trip, lead }));
+  await send("Une place s'est libérée", () => sendWaitlistSpotEmail({ trip, person: lead }));
   return finish();
 }
 
