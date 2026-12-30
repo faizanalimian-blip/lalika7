@@ -1,4 +1,4 @@
-// Everything the page of one trip shows (/detail?trip=<slug>). Plain backend module: getTripDetail in
+// Everything the page of one trip shows (/sejours/<slug>). Plain backend module: getTripDetail in
 // trips.web.js is what the page calls. Nothing here is typed in the code when Caroline can change it:
 //   Trips            the trip, its technical sheet, meeting point, programme, what is included
 //   TripOptions      the prices

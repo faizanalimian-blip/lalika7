@@ -1,4 +1,4 @@
-// Fills the page "Detail" (/detail?trip=<slug>) with one trip. The flow of the site is:
+// Fills the dynamic page "Detail" (/sejours/<slug>, collection Trips) with one trip. The flow of the site is:
 // home page (list) > this page > /reservation (booking or waiting list).
 //
 // EDITOR: the page uses the IDs Wix gave when it was designed (#text278, #button20...), listed in ELEMENTS below.
@@ -200,9 +200,11 @@ export async function initDetailPage($w) {
   setUpOthers($w, trip.others);
 }
 
-// The trip of the address. In the Preview of the editor there is no address: the first trip is shown.
+// The trip of the address: /sejours/<slug>, or ?trip=<slug> as on the booking page. Only a dynamic page has a prefix
+// ("sejours"); its path is then the slug. In the Preview of the editor without a trip, the first one is shown.
 async function chosenSlug() {
-  const slug = String(wixLocation.query.trip || '');
+  const path = wixLocation.path || [];
+  const slug = String(wixLocation.query.trip || (wixLocation.prefix && path[path.length - 1]) || '');
   if (slug || wixWindow.viewMode !== 'Preview') {
     return slug;
   }

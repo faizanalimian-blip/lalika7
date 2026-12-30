@@ -17,7 +17,7 @@ export const getTrips = webMethod(Permissions.Anyone, async () => {
   return trips.map((trip) => toTripCard(trip, optionsOf(trip)));
 });
 
-/** Everything the page "Detail" (/detail?trip=<slug>) shows for one trip. */
+/** Everything the page "Detail" (/sejours/<slug>) shows for one trip. */
 export const getTripDetail = webMethod(Permissions.Anyone, async (slug) => answer(() => loadTripDetail(slug)));
 
 /**
