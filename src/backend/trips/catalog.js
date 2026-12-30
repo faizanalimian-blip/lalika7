@@ -11,6 +11,7 @@ export const LIMITS = {
   title: 120,
   shortText: 80,
   description: 5000,
+  longText: 10000,
   options: 20,
   optionLabel: 60,
   filterValues: 10,
@@ -151,6 +152,18 @@ const FILTER_LABELS = {
   filterActivity: 'Filtre activité'
 };
 
+// The page of the trip (/detail): short texts, then long ones typed as plain text (see richText.js).
+const PAGE_SHORT_TEXTS = { startTime: 'Heure de début', startPlace: 'Lieu de rendez-vous', endTime: 'Heure de fin', endPlace: 'Lieu de fin' };
+const PAGE_LONG_TEXTS = { programme: 'Programme', included: 'Le prix comprend', notIncluded: 'Le prix ne comprend pas' };
+
+function longText(value, label) {
+  const typed = text(value);
+  if (typed.length > LIMITS.longText) {
+    throw new Error(`${label} : ${LIMITS.longText} caractères au plus.`);
+  }
+  return typed;
+}
+
 function shortText(value, label) {
   const typed = text(value);
   if (typed.length > LIMITS.shortText) {
@@ -182,8 +195,9 @@ function cleanOption(option, number) {
 }
 
 /**
- * What the trip form sent, checked and cleaned. Returns { id, fields, options }:
- * `fields` are the columns of the Trips row, `options` the price lines in the order to keep.
+ * What the trip form sent, checked and cleaned. Returns { id, fields, options, image, techSheetPdf, longTexts }:
+ * `fields` are the columns of the Trips row, `options` the price lines in the order to keep, and the rest is
+ * turned into what the CMS keeps by saveTrip, which knows the row as it was.
  * The slug is not changed here once the trip exists (links to it are already shared).
  */
 export function cleanTripInput(input) {
@@ -253,6 +267,13 @@ export function cleanTripInput(input) {
   if (!id) {
     fields.slug = slug;
   }
+  Object.entries(PAGE_SHORT_TEXTS).forEach(([key, label]) => {
+    fields[key] = shortText(source[key], label);
+  });
+  const longTexts = {};
+  Object.entries(PAGE_LONG_TEXTS).forEach(([key, label]) => {
+    longTexts[key] = longText(source[key], label);
+  });
   FILTER_KEYS.forEach((key) => {
     fields[key] = cleanList(source[key], FILTER_LABELS[key]);
   });
@@ -274,7 +295,7 @@ export function cleanTripInput(input) {
     throw new Error('Ajoutez au moins une formule (un prix) avant de rendre le séjour visible.');
   }
 
-  return { id, fields, options, image: text(source.image) };
+  return { id, fields, options, image: text(source.image), techSheetPdf: text(source.techSheetPdf), longTexts };
 }
 
 // ---------- an insurance ----------

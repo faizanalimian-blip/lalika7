@@ -15,7 +15,7 @@ const TAG = 'lilika-admin';
 // Never logs what a customer typed, nor the content of an answer. Set DEBUG to false to silence them.
 const DEBUG = true;
 // Tells which version of the code runs on the test site. Change it when the code changes.
-const BUILD = '2026-12-25 dashboard methods fix';
+const BUILD = '2026-12-30 trip page fields';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // What a clicked button or a sent form carries, for the debug lines: ids and small codes, never a typed text.
 const SAFE_DATA = ['tab', 'lang', 'i', 'kind', 'page', 'size', 'status', 'trip'];
@@ -207,6 +207,18 @@ const EN = {
   'Période': 'Period',
   'Durée': 'Duration',
   'Visibilité': 'Visibility',
+  'Page du séjour (facultatif)': 'Trip page (optional)',
+  'Heure de début': 'Start time',
+  'Lieu de rendez-vous': 'Meeting point',
+  'Heure de fin': 'End time',
+  'Lieu de fin': 'End point',
+  'Fiche technique PDF (adresse)': 'Technical sheet PDF (address)',
+  'Ajoutez le PDF dans le gestionnaire de médias Wix, copiez son adresse (https://www.lilika.fr/_files/ugd/...) et collez-la ici.': 'Add the PDF in the Wix media manager, copy its address (https://www.lilika.fr/_files/ugd/...) and paste it here.',
+  'Programme jour par jour': 'Day by day programme',
+  'Une ligne vide entre deux jours. La première ligne de chaque jour est son titre.': 'An empty line between two days. The first line of each day is its title.',
+  'Le prix comprend': 'The price includes',
+  'Le prix ne comprend pas': 'The price does not include',
+  'Une ligne par élément.': 'One line for each item.',
   'Visible sur le site': 'Visible on the site',
   'Décochez pour masquer le séjour sans le supprimer.': 'Untick to hide the trip without deleting it.',
   'Adresse du séjour': 'Trip address',
@@ -1682,6 +1694,14 @@ class LilikaAdmin extends HTMLElement {
       manualPlacesTaken: String(trip.manualPlacesTaken),
       published: trip.published,
       detailPageUrl: trip.detailPageUrl,
+      techSheetPdf: trip.techSheetPdfUrl,
+      startTime: trip.startTime,
+      startPlace: trip.startPlace,
+      endTime: trip.endTime,
+      endPlace: trip.endPlace,
+      programme: trip.programme,
+      included: trip.included,
+      notIncluded: trip.notIncluded,
       options: trip.options.map((option) => ({
         _id: option._id,
         label: option.label,
@@ -1880,6 +1900,8 @@ class LilikaAdmin extends HTMLElement {
       `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"${extra}></label>`;
     const choice = (key, label, hint) =>
       `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" list="dl-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"><datalist id="dl-${key}">${choices[key].map((value) => `<option value="${esc(value)}"></option>`).join('')}</datalist>${hint ? `<small>${t(hint)}</small>` : ''}</label>`;
+    const long = (key, label, hint, rows) =>
+      `<label class="field"><span>${t(label)}</span><textarea data-f="${key}" id="e-${key}" maxlength="10000" rows="${rows}">${esc(draft[key])}</textarea><small>${t(hint)}</small></label>`;
     const filters = FILTER_FIELDS.map(([key, label]) => {
       const values = [...new Set([...(choices[key] || []), ...draft[key]])];
       return `<fieldset class="filter"><legend>${t(label)}</legend><div class="checks">${values
@@ -1913,6 +1935,13 @@ class LilikaAdmin extends HTMLElement {
         <div class="photo" id="e-photo"></div>
         <label class="field"><span>${t('Description (facultatif)')}</span><textarea data-f="description" id="e-description" maxlength="5000">${esc(draft.description)}</textarea></label>
         <label class="field"><span>${t("Page d'information (adresse)")}</span><input data-f="detailPageUrl" id="e-detailPageUrl" value="${esc(draft.detailPageUrl)}" placeholder="https://www.lilika.fr/..." autocomplete="off"><small>${t("Page du site avec la fiche technique, les assurances et les conditions. Laissez vide s'il n'y en a pas.")}</small></label>
+        <h4>${t('Page du séjour (facultatif)')}</h4>
+        <div class="form-row">${text('startTime', 'Heure de début', ' placeholder="9h30"')}${text('startPlace', 'Lieu de rendez-vous')}</div>
+        <div class="form-row">${text('endTime', 'Heure de fin', ' placeholder="16h00"')}${text('endPlace', 'Lieu de fin')}</div>
+        <label class="field"><span>${t('Fiche technique PDF (adresse)')}</span><input data-f="techSheetPdf" id="e-techSheetPdf" value="${esc(draft.techSheetPdf)}" placeholder="https://www.lilika.fr/_files/ugd/..." autocomplete="off"><small>${t('Ajoutez le PDF dans le gestionnaire de médias Wix, copiez son adresse (https://www.lilika.fr/_files/ugd/...) et collez-la ici.')}</small></label>
+        ${long('programme', 'Programme jour par jour', 'Une ligne vide entre deux jours. La première ligne de chaque jour est son titre.', 8)}
+        ${long('included', 'Le prix comprend', 'Une ligne par élément.', 5)}
+        ${long('notIncluded', 'Le prix ne comprend pas', 'Une ligne par élément.', 5)}
         <details class="more"><summary>${t("Filtres de la page d'accueil (facultatif)")}</summary>
           <p class="sub" style="margin:8px 0 12px">${t("Ces choix servent aux listes déroulantes de la page des séjours. Cochez ce qui s'applique à ce séjour.")}</p>${filters}</details>
         <h4>${t('Visibilité')}</h4>
@@ -1921,7 +1950,7 @@ class LilikaAdmin extends HTMLElement {
         ${
           isNew
             ? `<label class="field"><span>${t('Adresse du séjour')}</span><input data-f="slug" id="e-slug" value="${esc(draft.slug)}" maxlength="60" autocomplete="off"><small>${t('Lettres minuscules, chiffres et tirets. Elle ne pourra plus changer : le lien de réservation en dépend.')}</small></label>`
-            : `<div class="field"><span>${t('Adresse du séjour')}</span><p style="margin:2px 0 0"><code>/reservation?trip=${esc(draft.slug)}</code></p></div>`
+            : `<div class="field"><span>${t('Adresse du séjour')}</span><p style="margin:2px 0 0"><code>/detail?trip=${esc(draft.slug)}</code></p></div>`
         }
         <div id="editor-actions"></div>
       </div></form>`;
@@ -1996,6 +2025,14 @@ class LilikaAdmin extends HTMLElement {
       manualPlacesTaken: draft.manualPlacesTaken,
       published: draft.published,
       detailPageUrl: draft.detailPageUrl,
+      techSheetPdf: draft.techSheetPdf,
+      startTime: draft.startTime,
+      startPlace: draft.startPlace,
+      endTime: draft.endTime,
+      endPlace: draft.endPlace,
+      programme: draft.programme,
+      included: draft.included,
+      notIncluded: draft.notIncluded,
       options: draft.options.map(({ _id, label, price, depositAmount }) => ({ _id, label, price, depositAmount }))
     };
     // The ticked values and the ones typed in "other values".

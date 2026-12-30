@@ -9,6 +9,7 @@ const MONTHS = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
   'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
 ];
+const WEEKDAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NBSP = ' ';
 const NARROW_NBSP = ' ';
@@ -58,6 +59,12 @@ export function isFromToday(value) {
 export function formatLongDate(value) {
   const date = toDate(value);
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+// "Samedi 27 février"
+export function formatWeekday(value) {
+  const date = toDate(value);
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
 // "Du 15 au 17 janvier 2027", "Du 30 janvier au 2 février 2027", "Le 12 décembre 2026"

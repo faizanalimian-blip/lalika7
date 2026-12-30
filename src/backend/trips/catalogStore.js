@@ -17,6 +17,7 @@ import {
   toDocumentValue,
   toImageValue
 } from 'backend/trips/catalog';
+import { htmlToList, htmlToProgramme, listToHtml, programmeToHtml, toRichText } from 'backend/trips/richText';
 import { toDateOnly, toStaticFileUrl, toStaticImageUrl } from 'backend/shared/format';
 import { BOOKINGS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookings/bookingData';
 import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
@@ -53,6 +54,14 @@ function blankTrip() {
     placesLeft: 0,
     published: false,
     detailPageUrl: '',
+    techSheetPdfUrl: '',
+    startTime: '',
+    startPlace: '',
+    endTime: '',
+    endPlace: '',
+    programme: '',
+    included: '',
+    notIncluded: '',
     filterLevel: [],
     filterWhen: [],
     filterDuration: [],
@@ -138,6 +147,14 @@ export async function loadTripForEdit(tripId) {
       placesLeft: getPlacesLeft(live),
       published: Boolean(row.published),
       detailPageUrl: row.detailPageUrl || '',
+      techSheetPdfUrl: toStaticFileUrl(row.techSheetPdf),
+      startTime: row.startTime || '',
+      startPlace: row.startPlace || '',
+      endTime: row.endTime || '',
+      endPlace: row.endPlace || '',
+      programme: htmlToProgramme(row.programme),
+      included: htmlToList(row.included),
+      notIncluded: htmlToList(row.notIncluded),
       filterLevel: list(row.filterLevel),
       filterWhen: list(row.filterWhen),
       filterDuration: list(row.filterDuration),
@@ -195,7 +212,17 @@ export async function saveTrip(input) {
     throw new Error('Séjour introuvable.');
   }
   debugLog('catalog', existing ? 'saving a trip' : 'creating a trip', { tripId: clean.id || 'new', slug: clean.fields.slug, published: clean.fields.published, options: clean.options.length, photoAddress: clean.image ? 'given' : 'none' });
-  const fields = { ...clean.fields, image: toImageValue(clean.image, existing ? existing.image || '' : '') };
+  const before = existing || {};
+  const { programme, included, notIncluded } = clean.longTexts;
+  const fields = {
+    ...clean.fields,
+    image: toImageValue(clean.image, before.image || ''),
+    // undefined: the column is left empty
+    techSheetPdf: toDocumentValue(clean.techSheetPdf, before.techSheetPdf || '') || undefined,
+    programme: toRichText(programme, before.programme, htmlToProgramme, programmeToHtml),
+    included: toRichText(included, before.included, htmlToList, listToHtml),
+    notIncluded: toRichText(notIncluded, before.notIncluded, htmlToList, listToHtml)
+  };
 
   if (!existing) {
     const same = await wixData.query(TRIPS).eq('slug', fields.slug).limit(1).find(ADMIN);

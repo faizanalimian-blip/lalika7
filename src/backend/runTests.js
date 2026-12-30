@@ -15,6 +15,8 @@ import { allowedMethods, saveBooking } from 'backend/bookings/bookingCreate';
 import { getPlacesLeft, syncPlacesBooked, withLivePlaces } from 'backend/bookings/places';
 import { getSettings } from 'backend/shared/settings';
 import { isFromToday } from 'backend/shared/format';
+import { loadUpcomingTrips } from 'backend/trips/tripList';
+import { loadTripDetail } from 'backend/trips/tripDetail';
 
 const TEST_COUPON = 'TEST10';
 // Rows with this address are made by test4 only, and only they are removed.
@@ -212,8 +214,28 @@ export async function test4FullCardBooking() {
   return finish();
 }
 
+/** Can the page "Detail" be filled for every upcoming trip? Only reads. */
+export async function test5TripPages() {
+  const { step, finish } = newReport('5 trip pages');
+  let trips = [];
+  await step('read the upcoming trips', async () => {
+    ({ trips } = await loadUpcomingTrips());
+    return trips.length ? `${trips.length} found` : 'none: the sandbox has no trips, test on the test site instead';
+  });
+  for (const trip of trips) {
+    await step(trip.title, async () => {
+      const page = await loadTripDetail(trip.slug);
+      need(page.price, 'no price');
+      need(page.guide, 'no row in Guides for this guide');
+      need(page.sections.length, 'no row in InfoSections');
+      return `${page.places}, sections: ${page.sections.map((section) => section.key).join(', ')}`;
+    });
+  }
+  return finish();
+}
+
 /** Everything, in order. */
 export async function testAll() {
-  const reports = [await test1Setup(), await test2Coupon(), await test3Systempay(), await test4FullCardBooking()];
+  const reports = [await test1Setup(), await test2Coupon(), await test3Systempay(), await test4FullCardBooking(), await test5TripPages()];
   return { result: reports.every((report) => report.result === 'OK') ? 'OK' : 'PROBLEM', reports };
 }

@@ -1,10 +1,4 @@
-// API Reference: https://www.wix.com/velo/reference/api-overview/introduction
-// “Hello, World!” Example: https://learn-code.wix.com/en/article/hello-world
+// Page "Detail" (/detail?trip=<slug>): one trip, before its booking. See public/detailPage.js.
+import { initDetailPage } from 'public/detailPage.js';
 
-$w.onReady(function () {
-    // Write your JavaScript here
-
-    // To select an element by ID use: $w('#elementID')
-
-    // Click 'Preview' to run your code
-});
+$w.onReady(() => initDetailPage($w));

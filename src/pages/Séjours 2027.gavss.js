@@ -11,7 +11,7 @@
 //     #tripTitle (text, the title)
 //     #tripDates (text, the paragraph under the title)
 //     #tripPrice (text, the amount after "Price:")
-//     #tripButton (button: "Réserver", or "Liste d'attente" when the trip is full)
+//     #tripButton (button: "Voir le séjour")
 //   The 5 filters (dropdowns), all optional, the page works without them:
 //     #levelFilter     "Choisis la difficulté"           Niveau 1, 2, 3
 //     #activityFilter  "Choisis l'activité"              En étoile, Rando, Raquette...
@@ -21,15 +21,14 @@
 //   Also optional:
 //     #emptyText (text, shown when there is no trip to display)
 //
-// The button opens the page "Réservation" at /reservation?trip=<slug>.
+// The button, the image and the title open the page of the trip: /detail?trip=<slug> (public/detailPage.js).
 //
 // DEBUG: this page writes "[debug home]" lines to the browser console (F12, tab Console) and the
 // backend writes "[debug trips]" lines to the Wix Logs. Set DEBUG below to false to silence the page.
 import wixLocation from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import { getTrips, getTripsDebug } from 'backend/trips/trips.web';
-
-const BOOKING_PATH = '/reservation';
+import { detailPath, goTo } from 'public/links.js';
 
 // ---------------------------------------------------------------------
 // Debug logs (temporary). Everything below is safe to leave on: it only reads and logs.
@@ -142,10 +141,9 @@ function setUpRepeater() {
         setProp($item, '#tripTitle', 'text', trip.title);
         setProp($item, '#tripDates', 'text', trip.dates);
         setProp($item, '#tripPrice', 'text', trip.priceText);
-        setProp($item, '#tripButton', 'label', trip.isFull ? "Liste d'attente" : 'Réserver');
+        setProp($item, '#tripButton', 'label', 'Voir le séjour');
 
-        // A full trip opens the same booking page, which then offers the waitlist.
-        clickOn($item, '#tripButton', () => openBooking(trip));
+        clickOn($item, '#tripButton', () => openDetails(trip));
         clickOn($item, '#tripImage', () => openDetails(trip));
         clickOn($item, '#tripTitle', () => openDetails(trip));
     });
@@ -383,14 +381,7 @@ function debugRepeater() {
 // ---------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------
-function openBooking(trip) {
-    debug('opening the booking page for', trip.slug);
-    wixLocation.to(`${BOOKING_PATH}?trip=${encodeURIComponent(trip.slug)}`);
-}
-
 function openDetails(trip) {
-    debug('opening the details page for', trip.slug, '->', trip.detailPageUrl || 'no detail page set');
-    if (trip.detailPageUrl) {
-        wixLocation.to(trip.detailPageUrl);
-    }
+    debug('opening the page of the trip', trip.slug);
+    goTo(detailPath(trip.slug));
 }
