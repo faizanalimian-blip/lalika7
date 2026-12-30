@@ -1950,7 +1950,7 @@ class LilikaAdmin extends HTMLElement {
         ${
           isNew
             ? `<label class="field"><span>${t('Adresse du séjour')}</span><input data-f="slug" id="e-slug" value="${esc(draft.slug)}" maxlength="60" autocomplete="off"><small>${t('Lettres minuscules, chiffres et tirets. Elle ne pourra plus changer : le lien de réservation en dépend.')}</small></label>`
-            : `<div class="field"><span>${t('Adresse du séjour')}</span><p style="margin:2px 0 0"><code>/sejours/${esc(draft.slug)}</code></p></div>`
+            : `<div class="field"><span>${t('Adresse du séjour')}</span><p style="margin:2px 0 0"><code>/sejour/${esc(draft.slug)}</code></p></div>`
         }
         <div id="editor-actions"></div>
       </div></form>`;

@@ -152,7 +152,7 @@ const FILTER_LABELS = {
   filterActivity: 'Filtre activité'
 };
 
-// The page of the trip (/sejours/<slug>): short texts, then long ones typed as plain text (see richText.js).
+// The page of the trip (/sejour/<slug>): short texts, then long ones typed as plain text (see richText.js).
 const PAGE_SHORT_TEXTS = { startTime: 'Heure de début', startPlace: 'Lieu de rendez-vous', endTime: 'Heure de fin', endPlace: 'Lieu de fin' };
 const PAGE_LONG_TEXTS = { programme: 'Programme', included: 'Le prix comprend', notIncluded: 'Le prix ne comprend pas' };
 

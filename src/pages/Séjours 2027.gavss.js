@@ -21,7 +21,7 @@
 //   Also optional:
 //     #emptyText (text, shown when there is no trip to display)
 //
-// The button, the image and the title open the page of the trip: /sejours/<slug> (public/detailPage.js).
+// The button, the image and the title open the page of the trip: /sejour/<slug> (public/detailPage.js).
 //
 // DEBUG: this page writes "[debug home]" lines to the browser console (F12, tab Console) and the
 // backend writes "[debug trips]" lines to the Wix Logs. Set DEBUG below to false to silence the page.

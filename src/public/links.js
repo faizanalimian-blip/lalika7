@@ -1,8 +1,8 @@
 // The addresses of our own pages, in one place.
 import wixLocation from 'wix-location-frontend';
 
-// The page "Detail" is a dynamic page of the Trips collection. Its URL slug structure in the editor is sejours/{slug}.
-export const DETAIL_PATH = '/sejours';
+// The page "Detail" is a dynamic page of the Trips collection. Its URL slug structure in the editor is sejour/{slug}.
+export const DETAIL_PATH = '/sejour';
 export const BOOKING_PATH = '/reservation';
 
 export const detailPath = (slug) => `${DETAIL_PATH}/${encodeURIComponent(slug)}`;
