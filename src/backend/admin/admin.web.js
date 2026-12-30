@@ -432,7 +432,8 @@ export const adminExportCsv = webMethod(Permissions.Anyone, async (request) => a
 // Settings
 // ---------------------------------------------------------------------------------------------
 
-const EDITABLE_SETTINGS = ['depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking', 'enabledMethods', ...Object.values(INSTRUCTION_KEYS)];
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EDITABLE_SETTINGS = ['notifyEmail', 'depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking', 'enabledMethods', ...Object.values(INSTRUCTION_KEYS)];
 
 function settingsForScreen(settings) {
   const values = {};
@@ -468,6 +469,12 @@ const runAdminSaveSettings = traced('adminSaveSettings', async (values = {}) => 
   changes.balanceDaysBefore = wholeNumber(values.balanceDaysBefore, 'Solde (jours avant le départ)', 0, 365);
   changes.holdDays = wholeNumber(values.holdDays, 'Place gardée (jours)', 1, 60);
   changes.maxParticipantsPerBooking = wholeNumber(values.maxParticipantsPerBooking, 'Participants par réservation', 1, 50);
+
+  const notifyEmail = String(values.notifyEmail || '').trim();
+  if (notifyEmail && !EMAIL_PATTERN.test(notifyEmail)) {
+    throw new Error("E-mail des nouvelles inscriptions : l'adresse n'est pas valide.");
+  }
+  changes.notifyEmail = notifyEmail;
 
   const methods = Array.isArray(values.enabledMethods) ? values.enabledMethods : [];
   if (methods.some((method) => !OFFLINE_METHODS.includes(method))) {

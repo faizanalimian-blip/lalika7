@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   holdDays: 7,
   maxParticipantsPerBooking: 8,
   enabledMethods: ['transfer', 'cheque', 'ancv', 'eusko', 'cash'],
+  // Where the e-mail about each new booking goes (typed in the dashboard). Empty: nobody is told.
+  notifyEmail: '',
   ribPdf: '',
   transferInstructions: '',
   chequeInstructions: '',
@@ -18,6 +20,22 @@ export const DEFAULT_SETTINGS = {
   euskoInstructions: '',
   cashInstructions: ''
 };
+
+// The rules a trip may have for itself: a column of Trips with the same name. An empty one means "as in the settings".
+export const TRIP_RULES = ['depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking'];
+
+const isSet = (value) => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
+
+/** The settings as they apply to one trip. */
+export function settingsForTrip(settings, trip) {
+  const own = {};
+  TRIP_RULES.forEach((key) => {
+    if (trip && isSet(trip[key])) {
+      own[key] = Number(trip[key]);
+    }
+  });
+  return { ...settings, ...own };
+}
 
 export async function getSettings() {
   const { items } = await wixData.query(SETTINGS).limit(1).find({ suppressAuth: true });

@@ -273,7 +273,7 @@ export async function saveBooking(payload = {}, { sendEmails = true } = {}) {
     holdDays: Number(settings.holdDays)
   };
   if (sendEmails) {
-    await sendBookingCreatedEmails(emailDetails);
+    await sendBookingCreatedEmails(emailDetails, { adminEmail: settings.notifyEmail });
   }
 
   return {

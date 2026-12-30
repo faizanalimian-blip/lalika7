@@ -15,7 +15,7 @@ const TAG = 'lilika-admin';
 // Never logs what a customer typed, nor the content of an answer. Set DEBUG to false to silence them.
 const DEBUG = true;
 // Tells which version of the code runs on the test site. Change it when the code changes.
-const BUILD = '2026-12-30 trip page fields';
+const BUILD = '2026-12-30 trip rules + notification address';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // What a clicked button or a sent form carries, for the debug lines: ids and small codes, never a typed text.
 const SAFE_DATA = ['tab', 'lang', 'i', 'kind', 'page', 'size', 'status', 'trip'];
@@ -205,6 +205,16 @@ const EN = {
   'Période': 'Period',
   'Durée': 'Duration',
   'Visibilité': 'Visibility',
+  'Règles de ce séjour (facultatif)': 'Rules of this trip (optional)',
+  "Laissez vide pour garder les paramètres généraux (en gris). L'acompte en euros d'une formule passe avant l'acompte en %.": 'Leave empty to keep the general settings (in grey). The deposit in euros of an option comes before the deposit in %.',
+  'Acompte de ce séjour (%)': 'Deposit of this trip (%)',
+  'Solde de ce séjour (jours)': 'Balance of this trip (days)',
+  'Place gardée pour ce séjour (jours)': 'Place held for this trip (days)',
+  'Participants par réservation pour ce séjour': 'Participants per booking for this trip',
+  'E-mail des nouvelles inscriptions': 'E-mail for new bookings',
+  'Un message est envoyé à cette adresse à chaque inscription.': 'A message is sent to this address for each booking.',
+  "Aucune adresse : personne n'est prévenu des nouvelles inscriptions.": 'No address: nobody is told about new bookings.',
+  "E-mail des nouvelles inscriptions : l'adresse n'est pas valide.": 'E-mail for new bookings: the address is not valid.',
   'Page du séjour (facultatif)': 'Trip page (optional)',
   'Heure de début': 'Start time',
   'Lieu de rendez-vous': 'Meeting point',
@@ -422,6 +432,7 @@ const EN_ERRORS = [
   [/^(.+) : obligatoire \((\d+) caractères au plus\)\.$/, (m, translate) => `${translate(m[1])}: required (${m[2]} characters at most).`],
   [/^(.+) : (\d+) caractères au plus\.$/, (m, translate) => `${translate(m[1])}: ${m[2]} characters at most.`],
   [/^(.+) : (\d+) valeurs au plus, (\d+) caractères chacune\.$/, (m, translate) => `${translate(m[1])}: ${m[2]} values at most, ${m[3]} characters each.`],
+  [/^(.+) : un nombre( entier)? entre (\d+) et (\d+), ou vide\.$/, (m, translate) => `${translate(m[1])}: a ${m[2] ? 'whole ' : ''}number between ${m[3]} and ${m[4]}, or empty.`],
   [/^Formules : (\d+) au plus\.$/, (m) => `Options: ${m[1]} at most.`],
   [/^Formule (\d+) : donnez un nom \((\d+) caractères au plus\)\.$/, (m) => `Option ${m[1]}: give it a name (${m[2]} characters at most).`],
   [/^Formule (\d+) : le prix doit être un nombre supérieur à 0\.$/, (m) => `Option ${m[1]}: the price must be a number above 0.`],
@@ -1642,6 +1653,7 @@ class LilikaAdmin extends HTMLElement {
     }
     const form = this._formValues();
     const values = {
+      notifyEmail: form.notifyEmail,
       depositPercent: Number(String(form.depositPercent).replace(',', '.')),
       balanceDaysBefore: Number(form.balanceDaysBefore),
       holdDays: Number(form.holdDays),
@@ -1698,6 +1710,10 @@ class LilikaAdmin extends HTMLElement {
       programme: trip.programme,
       included: trip.included,
       notIncluded: trip.notIncluded,
+      depositPercent: String(trip.depositPercent),
+      balanceDaysBefore: String(trip.balanceDaysBefore),
+      holdDays: String(trip.holdDays),
+      maxParticipantsPerBooking: String(trip.maxParticipantsPerBooking),
       options: trip.options.map((option) => ({
         _id: option._id,
         label: option.label,
@@ -1740,8 +1756,8 @@ class LilikaAdmin extends HTMLElement {
     this._say('', '');
     this._content.innerHTML = this._loadingHtml();
     try {
-      const { trip, choices } = await this._rpc('getTrip', { id });
-      this._openEditor('trip', this._tripDraft(trip), { trip, choices, slugTouched: false });
+      const { trip, choices, rules } = await this._rpc('getTrip', { id });
+      this._openEditor('trip', this._tripDraft(trip), { trip, choices, rules, slugTouched: false });
     } catch (error) {
       this._say('error', this._errorText(error));
       this._renderContent();
@@ -1890,6 +1906,7 @@ class LilikaAdmin extends HTMLElement {
   _renderTripEditor() {
     const { draft, meta } = this._editor;
     const { trip, choices } = meta;
+    const rules = meta.rules || {};
     const t = (key, values) => esc(this._t(key, values));
     const isNew = !draft._id;
     const text = (key, label, extra = '') =>
@@ -1898,6 +1915,8 @@ class LilikaAdmin extends HTMLElement {
       `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" list="dl-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"><datalist id="dl-${key}">${choices[key].map((value) => `<option value="${esc(value)}"></option>`).join('')}</datalist>${hint ? `<small>${t(hint)}</small>` : ''}</label>`;
     const long = (key, label, hint, rows) =>
       `<label class="field"><span>${t(label)}</span><textarea data-f="${key}" id="e-${key}" maxlength="10000" rows="${rows}">${esc(draft[key])}</textarea><small>${t(hint)}</small></label>`;
+    const rule = (key, label, hint) =>
+      `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" value="${esc(draft[key])}" inputmode="decimal" placeholder="${esc(rules[key])}" autocomplete="off"><small>${t(hint)}</small></label>`;
     const filters = FILTER_FIELDS.map(([key, label]) => {
       const values = [...new Set([...(choices[key] || []), ...draft[key]])];
       return `<fieldset class="filter"><legend>${t(label)}</legend><div class="checks">${values
@@ -1926,6 +1945,10 @@ class LilikaAdmin extends HTMLElement {
         <p class="sub" style="margin-bottom:10px">${t('Une formule est un prix par personne (par exemple « 2 jours » ou « 3 jours »). Le client en choisit une pour réserver.')}</p>
         <div id="e-options"></div>
         <button type="button" class="btn secondary small" data-action="opt-add" style="margin-bottom:18px">${t('Ajouter une formule')}</button>
+        <h4>${t('Règles de ce séjour (facultatif)')}</h4>
+        <p class="sub" style="margin-bottom:10px">${t("Laissez vide pour garder les paramètres généraux (en gris). L'acompte en euros d'une formule passe avant l'acompte en %.")}</p>
+        <div class="form-row">${rule('depositPercent', 'Acompte (%)', "Part payée à l'inscription")}${rule('balanceDaysBefore', 'Solde (jours avant le départ)', 'Date limite du solde')}</div>
+        <div class="form-row">${rule('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne')}${rule('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum')}</div>
         <h4>${t('Photo et description')}</h4>
         <label class="field"><span>${t('Photo du séjour (adresse)')}</span><input data-f="image" id="e-image" value="${esc(draft.image)}" placeholder="https://static.wixstatic.com/media/..." autocomplete="off"><small>${t("Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.")}</small></label>
         <div class="photo" id="e-photo"></div>
@@ -2027,6 +2050,10 @@ class LilikaAdmin extends HTMLElement {
       programme: draft.programme,
       included: draft.included,
       notIncluded: draft.notIncluded,
+      depositPercent: draft.depositPercent,
+      balanceDaysBefore: draft.balanceDaysBefore,
+      holdDays: draft.holdDays,
+      maxParticipantsPerBooking: draft.maxParticipantsPerBooking,
       options: draft.options.map(({ _id, label, price, depositAmount }) => ({ _id, label, price, depositAmount }))
     };
     // The ticked values and the ones typed in "other values".
@@ -2491,6 +2518,7 @@ class LilikaAdmin extends HTMLElement {
       return field ? field.value : '';
     };
     const values = {
+      notifyEmail: read('s-notifyEmail'),
       depositPercent: read('s-depositPercent'),
       balanceDaysBefore: read('s-balanceDaysBefore'),
       holdDays: read('s-holdDays'),
@@ -2517,6 +2545,7 @@ class LilikaAdmin extends HTMLElement {
           ${number('balanceDaysBefore', 'Solde (jours avant le départ)', 'Date limite du solde', 0, 365)}
           ${number('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne', 1, 60)}
           ${number('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum', 1, 50)}</div>
+        <label class="field"><span>${t('E-mail des nouvelles inscriptions')}</span><input id="s-notifyEmail" type="email" value="${esc(values.notifyEmail || '')}" maxlength="120" autocomplete="off"><small>${t(saved.notifyEmail ? 'Un message est envoyé à cette adresse à chaque inscription.' : "Aucune adresse : personne n'est prévenu des nouvelles inscriptions.")}</small></label>
         <h4 style="margin-top:8px">${t('Moyens de règlement proposés')}</h4>
         <div class="checks">${methods
           .map((m) => `<label><input type="checkbox" name="method" value="${esc(m.value)}"${values.enabledMethods.includes(m.value) ? ' checked' : ''}>${esc(this._methodLabel(m.value, m.label))}</label>`)

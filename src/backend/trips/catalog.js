@@ -145,6 +145,26 @@ export function cleanList(value, label) {
 
 // ---------- a trip ----------
 
+// The rules this trip has for itself (see settingsForTrip): the same limits as in the settings of the dashboard.
+const RULES = {
+  depositPercent: { label: 'Acompte de ce séjour (%)', min: 1, max: 100, decimals: true },
+  balanceDaysBefore: { label: 'Solde de ce séjour (jours)', min: 0, max: 365 },
+  holdDays: { label: 'Place gardée pour ce séjour (jours)', min: 1, max: 60 },
+  maxParticipantsPerBooking: { label: 'Participants par réservation pour ce séjour', min: 1, max: 50 }
+};
+
+// An empty box is left out of the row (undefined): the general setting then applies.
+function cleanRule(value, { label, min, max, decimals }) {
+  if (text(value) === '') {
+    return undefined;
+  }
+  const number = decimals ? money(toNumber(value)) : whole(value, min, max);
+  if (!(number >= min && number <= max)) {
+    throw new Error(`${label} : ${decimals ? 'un nombre' : 'un nombre entier'} entre ${min} et ${max}, ou vide.`);
+  }
+  return number;
+}
+
 const FILTER_LABELS = {
   filterLevel: 'Filtre niveau',
   filterWhen: 'Filtre période',
@@ -263,6 +283,9 @@ export function cleanTripInput(input) {
   }
   Object.entries(PAGE_SHORT_TEXTS).forEach(([key, label]) => {
     fields[key] = shortText(source[key], label);
+  });
+  Object.entries(RULES).forEach(([key, rule]) => {
+    fields[key] = cleanRule(source[key], rule);
   });
   const longTexts = {};
   Object.entries(PAGE_LONG_TEXTS).forEach(([key, label]) => {

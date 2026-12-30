@@ -1212,7 +1212,7 @@ class LilikaBooking extends HTMLElement {
     this._quoteLoading = false;
     this._main.innerHTML = `<h2 tabindex="-1" data-focus>Paiement par carte</h2>
       <p class="sub">${this._firstName ? `${esc(this._firstName)}, il` : 'Il'} ne reste plus que le paiement pour confirmer votre place.</p>
-      <div class="pay-amount"><span>${d.balanceDate ? 'Acompte à régler' : 'Montant à régler'}</span><strong id="payAmount">${esc(d.dueNow)}</strong></div>
+      <div class="pay-amount"><span>${d.balanceDate ? (this._isInsured() ? 'Acompte et assurance à régler' : 'Acompte à régler') : 'Montant à régler'}</span><strong id="payAmount">${esc(d.dueNow)}</strong></div>
       <div class="card-slot"><slot name="card"></slot></div>
       <p class="hint">Réservation ${esc(result.reference)}. Votre place est gardée jusqu'au ${esc(result.holdUntilText)} : vous pouvez aussi payer plus tard avec le lien reçu par e-mail.</p>
       <div class="nav"><button type="button" class="btn ghost" data-action="pay">Le formulaire ne s'affiche pas ?</button>${

@@ -21,7 +21,7 @@ import { getPlacesLeft } from 'backend/bookings/places';
 import { insuranceCost } from 'backend/bookings/pricing';
 import { allowedMethods } from 'backend/bookings/bookingCreate';
 import { METHOD_LABELS } from 'backend/payments/paymentMethods';
-import { getSettings } from 'backend/shared/settings';
+import { getSettings, settingsForTrip } from 'backend/shared/settings';
 import { loadUpcomingTrips, toTripCard } from 'backend/trips/tripList';
 
 const NOT_AVAILABLE = "Ce séjour n'est plus disponible.";
@@ -201,13 +201,14 @@ export async function loadTripDetail(slug) {
     throw new Error(NOT_AVAILABLE);
   }
 
-  const [settings, rowsOfCms, guides, insurances, tiers] = await Promise.all([
+  const [general, rowsOfCms, guides, insurances, tiers] = await Promise.all([
     getSettings(),
     readRows('InfoSections', wixData.query('InfoSections').eq('active', true).include('onlyTrips', 'exceptTrips').limit(50)),
     readRows('Guides', wixData.query('Guides').eq('name', trip.guideName || '').limit(1)),
     readRows('Insurances', wixData.query('Insurances').eq('active', true).ascending('sortOrder').limit(20)),
     readRows('CancellationTiers', wixData.query('CancellationTiers').limit(20))
   ]);
+  const settings = settingsForTrip(general, trip);
   const methods = await allowedMethods(settings);
 
   // The cheapest price first: it is the one shown in big.

@@ -20,10 +20,9 @@ export const EMAIL_TEMPLATES = {
 };
 
 export const SITE_URL = 'https://www.lilika.fr';
+// The Wix dashboard of the site, where the page "Admin" is.
+const DASHBOARD_URL = 'https://manage.wix.com/dashboard/4c5bf107-dc86-4953-a06c-688eadeeb5eb';
 export const BOOKING_PATH = '/reservation';
-
-// Who is told about every new booking. Empty means nobody (no e-mail is sent) until it is filled in.
-export const ADMIN_NOTIFY_EMAIL = '';
 
 // Wix variables are plain text only and every value must be a string.
 function asStrings(variables) {
@@ -137,12 +136,12 @@ export function adminNewBookingVariables({ reference, trip, insurance, quote, pe
     holdUntil: formatLongDate(holdUntil),
     insuranceLine: insurance ? `${insurance.name} : ${display.insuranceAmount}` : '',
     notesLine: lead.notes ? `Remarque : ${lead.notes}` : '',
-    dashboardUrl: SITE_URL
+    dashboardUrl: DASHBOARD_URL
   };
 }
 
-/** The e-mails sent when an offline booking is created. Never throws. */
-export async function sendBookingCreatedEmails(booking, { adminEmail = ADMIN_NOTIFY_EMAIL } = {}) {
+/** The e-mails sent when a booking is created: the customer, and Caroline when the settings have her address. Never throws. */
+export async function sendBookingCreatedEmails(booking, { adminEmail = '' } = {}) {
   try {
     const lead = booking.people[0];
     await Promise.all([

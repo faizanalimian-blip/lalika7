@@ -22,12 +22,14 @@ import { toDateOnly, toStaticFileUrl, toStaticImageUrl } from 'backend/shared/fo
 import { BOOKINGS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookings/bookingData';
 import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
 import { debugLog } from 'backend/shared/debugLog';
+import { TRIP_RULES, getSettings } from 'backend/shared/settings';
 
 const TRIP_OPTIONS = 'TripOptions';
 const INSURANCES = 'Insurances';
 const ADMIN = { suppressAuth: true };
 
 const idOf = (value) => (value && typeof value === 'object' ? value._id : value);
+const pickRules = (row) => Object.fromEntries(TRIP_RULES.map((key) => [key, row[key] === undefined || row[key] === null ? '' : row[key]]));
 const list = (value) => (Array.isArray(value) ? value.filter(Boolean).map(String) : []);
 
 // ---------- trips ----------
@@ -61,6 +63,7 @@ function blankTrip() {
     programme: '',
     included: '',
     notIncluded: '',
+    ...pickRules({}),
     filterLevel: [],
     filterWhen: [],
     filterDuration: [],
@@ -106,8 +109,10 @@ async function loadChoices() {
 /** One trip as the form needs it, with its price lines and how many bookings use each. A blank trip when no id. */
 export async function loadTripForEdit(tripId) {
   const choices = await loadChoices();
+  // The general rules, shown in the empty boxes of the form.
+  const rules = pickRules(await getSettings());
   if (!tripId) {
-    return { trip: blankTrip(), choices };
+    return { trip: blankTrip(), choices, rules };
   }
   const row = await getRow(TRIPS, String(tripId));
   if (!row) {
@@ -153,6 +158,7 @@ export async function loadTripForEdit(tripId) {
       programme: htmlToProgramme(row.programme),
       included: htmlToList(row.included),
       notIncluded: htmlToList(row.notIncluded),
+      ...pickRules(row),
       filterLevel: list(row.filterLevel),
       filterWhen: list(row.filterWhen),
       filterDuration: list(row.filterDuration),
@@ -167,7 +173,8 @@ export async function loadTripForEdit(tripId) {
       bookingsCount: bookings.length,
       waitlistCount: waiting.length
     },
-    choices
+    choices,
+    rules
   };
 }
 
