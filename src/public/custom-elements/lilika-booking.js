@@ -267,16 +267,20 @@ a.btn { text-decoration: none; }
   .sum-art { aspect-ratio: 21 / 9; }
   .boxes { grid-template-columns: 1fr; }
 }
+/* Five names do not fit side by side: the circles are joined by a line, and the current step is written below. */
+@media (max-width: 760px) {
+  .stepper { position: relative; gap: 6px; margin-bottom: 18px; padding-bottom: 34px; }
+  .stepper li { gap: 6px; }
+  .stepper li:last-child { flex: none; }
+  .stepper li:not(:last-child)::after { margin-left: 0; }
+  .stepper .label-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stepper li.current .label-text { left: 0; right: 0; bottom: 0; width: auto; height: auto; overflow: visible; clip-path: none; text-align: center; font-size: 16px; line-height: 24px; }
+  .stepper li.current .label-text::before { content: 'Étape ' attr(data-step) ' sur 5 : '; color: var(--muted); font-weight: 500; }
+}
 @media (max-width: 560px) {
   .wrap { padding: 16px 12px 32px; }
   .panel { padding: 20px 16px; }
   h2 { font-size: 26px; }
-  .stepper { gap: 4px; margin-bottom: 16px; }
-  .stepper .label-text { display: none; }
-  .stepper li.current .label-text { display: inline; }
-  .stepper li:not(.current) { flex: 0 0 auto; }
-  .stepper li.current { flex: 1; }
-  .stepper li:not(:last-child)::after { min-width: 6px; margin-left: 2px; }
   .grid2 { grid-template-columns: 1fr; }
   .nav { flex-direction: column-reverse; align-items: stretch; }
   .nav .btn { width: 100%; }
@@ -742,7 +746,7 @@ class LilikaBooking extends HTMLElement {
         const state = number < this._step ? 'done' : number === this._step ? 'current' : '';
         return `<li class="${state}"${state === 'current' ? ' aria-current="step"' : ''}><span class="num">${
           state === 'done' ? icon('check', 16) : number
-        }</span><span class="label-text">${label}</span></li>`;
+        }</span><span class="label-text" data-step="${number}">${label}</span></li>`;
       }).join('');
     }
   }
