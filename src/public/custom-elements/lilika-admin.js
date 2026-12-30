@@ -481,9 +481,12 @@ function asDate(value) {
 }
 
 // "5 février 2027" / "5 February 2027"
+// French writes the first day of a month "1er".
+const dayOfMonth = (lang, date) => (lang === 'fr' && date.getUTCDate() === 1 ? '1er' : String(date.getUTCDate()));
+
 function longDate(lang, value) {
   const date = asDate(value);
-  return date ? `${date.getUTCDate()} ${MONTHS[lang][date.getUTCMonth()]} ${date.getUTCFullYear()}` : '';
+  return date ? `${dayOfMonth(lang, date)} ${MONTHS[lang][date.getUTCMonth()]} ${date.getUTCFullYear()}` : '';
 }
 
 // "Du 15 au 17 janvier 2027", "Du 30 janvier au 2 février 2027", "Le 12 décembre 2026"
@@ -501,7 +504,7 @@ function dateRange(lang, startValue, endValue) {
   const sameMonth = start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
   // French keeps the server's wording. English adds the first year when the trip crosses New Year.
   const crossesYear = start.getUTCFullYear() !== end.getUTCFullYear();
-  const from = sameMonth ? `${start.getUTCDate()}` : lang === 'en' && crossesYear ? longDate(lang, start) : `${start.getUTCDate()} ${MONTHS[lang][start.getUTCMonth()]}`;
+  const from = sameMonth ? `${dayOfMonth(lang, start)}` : lang === 'en' && crossesYear ? longDate(lang, start) : `${dayOfMonth(lang, start)} ${MONTHS[lang][start.getUTCMonth()]}`;
   return lang === 'en' ? `${from} to ${longDate(lang, end)}` : `Du ${from} au ${longDate(lang, end)}`;
 }
 

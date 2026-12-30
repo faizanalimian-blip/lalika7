@@ -55,16 +55,19 @@ export function isFromToday(value) {
   return toDate(value).getTime() >= startOfTodayUtc().getTime();
 }
 
+// French writes the first day of a month "1er", the others as a plain number.
+const dayOfMonth = (date) => (date.getUTCDate() === 1 ? '1er' : String(date.getUTCDate()));
+
 // "5 février 2027"
 export function formatLongDate(value) {
   const date = toDate(value);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return `${dayOfMonth(date)} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
 // "Samedi 27 février"
 export function formatWeekday(value) {
   const date = toDate(value);
-  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  return `${WEEKDAYS[date.getUTCDay()]} ${dayOfMonth(date)} ${MONTHS[date.getUTCMonth()]}`;
 }
 
 // "Du 15 au 17 janvier 2027", "Du 30 janvier au 2 février 2027", "Le 12 décembre 2026"
@@ -77,8 +80,8 @@ export function formatDateRange(startValue, endValue) {
   const sameMonth =
     start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
   const startPart = sameMonth
-    ? `${start.getUTCDate()}`
-    : `${start.getUTCDate()} ${MONTHS[start.getUTCMonth()]}`;
+    ? dayOfMonth(start)
+    : `${dayOfMonth(start)} ${MONTHS[start.getUTCMonth()]}`;
   return `Du ${startPart} au ${formatLongDate(end)}`;
 }
 
