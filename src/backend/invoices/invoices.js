@@ -175,7 +175,9 @@ export async function invoiceAfterPayment(paymentId) {
   }
 }
 
-export const invoiceUrl = (invoice, base = '_functions') => `${SITE_URL}/${base}/facture?k=${invoice.accessKey}`;
+// Test invoices open on the Wix test site (?rc=test-site), so their link also works before the site is published.
+export const invoiceUrl = (invoice, base = '_functions') =>
+  `${SITE_URL}/${base}/facture?k=${invoice.accessKey}${invoice.isTest && base === '_functions' ? '&rc=test-site' : ''}`;
 
 export const invoiceFile = (invoice) => ({ filename: `facture-lilika-${invoice.number}.pdf`, pdf: invoicePdf(invoice.content) });
 
