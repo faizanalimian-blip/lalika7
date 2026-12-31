@@ -1,9 +1,10 @@
 // What Caroline's dashboard calls (public/adminPage.js, element public/custom-elements/lilika-admin.js).
 // The restricted collections are read on the server with suppressAuth, never from the browser.
 //
-// LOCKED: every method below says Permissions.Admin, so only the owner of the site and its collaborators can call
-// it, from the page "Admin" of the Wix dashboard. Never put Permissions.Anyone here on a published site: anybody
-// could then read the bookings and record payments.
+// TEST MODE since 31 December 2026: every method below says Permissions.Anyone, so the dashboard can be tried on the
+// page /admin-dashboard of the test site.
+// BEFORE PUBLISHING THE SITE: replace Permissions.Anyone by Permissions.Admin in this file (18 places).
+// Left open on a published site, anybody could read the bookings and record payments.
 // Wix needs the permission written out in each webMethod(...) call: a variable or an imported constant
 // is not recognised and the method then does not exist for the page ("is not a function").
 // Same for the function: it must be written directly inside webMethod(...), as `async (x) => run...(x)`. Wix lists
@@ -24,6 +25,10 @@ import { notifyWaitlists } from 'backend/bookings/waitlistNotify';
 import { BUILD, traced } from 'backend/shared/debugLog';
 import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookings/bookingData';
 import { deleteInsurance, deleteTrip, listInsurances, loadTripForEdit, saveInsurance, saveTrip } from 'backend/trips/catalogStore';
+
+console.warn(
+  '[admin] the dashboard methods are open to anyone (test mode). Before publishing, replace Permissions.Anyone by Permissions.Admin in backend/admin/admin.web.js.'
+);
 
 console.warn('[debug admin api] build', BUILD);
 
@@ -148,7 +153,7 @@ const runAdminListBookings = traced('adminListBookings', async (filters = {}) =>
     )
     .map((booking) => summary(booking, trips.get(idOf(booking.trip))));
 });
-export const adminListBookings = webMethod(Permissions.Admin, async (filters) => answer(() => runAdminListBookings(filters)));
+export const adminListBookings = webMethod(Permissions.Anyone, async (filters) => answer(() => runAdminListBookings(filters)));
 
 /** One booking with all its participants (every detail) and the payments recorded so far. */
 const runAdminGetBooking = traced('adminGetBooking', async (bookingId) => {
@@ -220,13 +225,13 @@ const runAdminGetBooking = traced('adminGetBooking', async (bookingId) => {
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
   };
 });
-export const adminGetBooking = webMethod(Permissions.Admin, async (bookingId) => answer(() => runAdminGetBooking(bookingId)));
+export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) => answer(() => runAdminGetBooking(bookingId)));
 
 /** "Règlement reçu": Caroline saw the money arrive. */
 const runAdminRecordPayment = traced('adminRecordPayment', async (request = {}) =>
   recordPayment({ bookingId: request.bookingId, amount: request.amount, method: request.method, note: request.note })
 );
-export const adminRecordPayment = webMethod(Permissions.Admin, async (request) => answer(() => runAdminRecordPayment(request)));
+export const adminRecordPayment = webMethod(Permissions.Anyone, async (request) => answer(() => runAdminRecordPayment(request)));
 
 /** The PDF of an invoice, for the dashboard. */
 const asDownload = (invoice) => {
@@ -240,14 +245,14 @@ const runAdminGetInvoice = traced('adminGetInvoice', async (invoiceId) => {
   }
   return asDownload(invoice);
 });
-export const adminGetInvoice = webMethod(Permissions.Admin, async (invoiceId) => answer(() => runAdminGetInvoice(invoiceId)));
+export const adminGetInvoice = webMethod(Permissions.Anyone, async (invoiceId) => answer(() => runAdminGetInvoice(invoiceId)));
 
 /** Makes the invoice of a payment that has none, and sends it to the customer. */
 const runAdminCreateInvoice = traced('adminCreateInvoice', async (paymentId) => {
   const { invoice, emailed } = await createInvoice(String(paymentId || ''));
   return { number: invoice.number, emailed };
 });
-export const adminCreateInvoice = webMethod(Permissions.Admin, async (paymentId) => answer(() => runAdminCreateInvoice(paymentId)));
+export const adminCreateInvoice = webMethod(Permissions.Anyone, async (paymentId) => answer(() => runAdminCreateInvoice(paymentId)));
 
 /** Cancels a booking and gives its places back. */
 const runAdminCancelBooking = traced('adminCancelBooking', async (request = {}) => {
@@ -256,7 +261,7 @@ const runAdminCancelBooking = traced('adminCancelBooking', async (request = {}) 
   await notifyWaitlists().catch((error) => console.error('[admin] waitlist notice failed', (error && error.message) || error));
   return result;
 });
-export const adminCancelBooking = webMethod(Permissions.Admin, async (request) => answer(() => runAdminCancelBooking(request)));
+export const adminCancelBooking = webMethod(Permissions.Anyone, async (request) => answer(() => runAdminCancelBooking(request)));
 
 /**
  * The personal balance page link of a booking (the secret key is made the first time, then it stays the same).
@@ -272,7 +277,7 @@ const runAdminGetBalanceLink = traced('adminGetBalanceLink', async (bookingId) =
   }
   return { url: `${SITE_URL}${balancePath(booking.reference, await ensureBalanceKey(booking))}` };
 });
-export const adminGetBalanceLink = webMethod(Permissions.Admin, async (bookingId) => answer(() => runAdminGetBalanceLink(bookingId)));
+export const adminGetBalanceLink = webMethod(Permissions.Anyone, async (bookingId) => answer(() => runAdminGetBalanceLink(bookingId)));
 
 // ---------------------------------------------------------------------------------------------
 // Trips and waiting list
@@ -310,7 +315,7 @@ const runAdminListTrips = traced('adminListTrips', async () => {
     };
   });
 });
-export const adminListTrips = webMethod(Permissions.Admin, async () => answer(() => runAdminListTrips()));
+export const adminListTrips = webMethod(Permissions.Anyone, async () => answer(() => runAdminListTrips()));
 
 /** The people waiting for a place, oldest first (all trips, or one). */
 const runAdminListWaitlist = traced('adminListWaitlist', async (tripId) => {
@@ -336,7 +341,7 @@ const runAdminListWaitlist = traced('adminListWaitlist', async (tripId) => {
     };
   });
 });
-export const adminListWaitlist = webMethod(Permissions.Admin, async (tripId) => answer(() => runAdminListWaitlist(tripId)));
+export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) => answer(() => runAdminListWaitlist(tripId)));
 
 // ---------------------------------------------------------------------------------------------
 // Trips and insurances: add, change, hide, delete (rules in backend/trips/catalogStore.js)
@@ -344,27 +349,27 @@ export const adminListWaitlist = webMethod(Permissions.Admin, async (tripId) => 
 
 /** One trip for the edit form (a blank one without an id), with its price lines and the usual choices. */
 const runAdminGetTrip = traced('adminGetTrip', async (tripId) => loadTripForEdit(tripId));
-export const adminGetTrip = webMethod(Permissions.Admin, async (tripId) => answer(() => runAdminGetTrip(tripId)));
+export const adminGetTrip = webMethod(Permissions.Anyone, async (tripId) => answer(() => runAdminGetTrip(tripId)));
 
 /** Creates a trip (no _id) or changes it. Answers with the trip as saved. */
 const runAdminSaveTrip = traced('adminSaveTrip', async (trip) => saveTrip(trip));
-export const adminSaveTrip = webMethod(Permissions.Admin, async (trip) => answer(() => runAdminSaveTrip(trip)));
+export const adminSaveTrip = webMethod(Permissions.Anyone, async (trip) => answer(() => runAdminSaveTrip(trip)));
 
 /** Deletes a trip that nobody booked and nobody waits for. */
 const runAdminDeleteTrip = traced('adminDeleteTrip', async (tripId) => deleteTrip(tripId));
-export const adminDeleteTrip = webMethod(Permissions.Admin, async (tripId) => answer(() => runAdminDeleteTrip(tripId)));
+export const adminDeleteTrip = webMethod(Permissions.Anyone, async (tripId) => answer(() => runAdminDeleteTrip(tripId)));
 
 /** Every insurance, offered or not. */
 const runAdminListInsurances = traced('adminListInsurances', async () => listInsurances());
-export const adminListInsurances = webMethod(Permissions.Admin, async () => answer(() => runAdminListInsurances()));
+export const adminListInsurances = webMethod(Permissions.Anyone, async () => answer(() => runAdminListInsurances()));
 
 /** Creates an insurance (no _id) or changes it. */
 const runAdminSaveInsurance = traced('adminSaveInsurance', async (insurance) => saveInsurance(insurance));
-export const adminSaveInsurance = webMethod(Permissions.Admin, async (insurance) => answer(() => runAdminSaveInsurance(insurance)));
+export const adminSaveInsurance = webMethod(Permissions.Anyone, async (insurance) => answer(() => runAdminSaveInsurance(insurance)));
 
 /** Removes an insurance (past bookings keep their own copy of its name and amount). */
 const runAdminDeleteInsurance = traced('adminDeleteInsurance', async (insuranceId) => deleteInsurance(insuranceId));
-export const adminDeleteInsurance = webMethod(Permissions.Admin, async (insuranceId) => answer(() => runAdminDeleteInsurance(insuranceId)));
+export const adminDeleteInsurance = webMethod(Permissions.Anyone, async (insuranceId) => answer(() => runAdminDeleteInsurance(insuranceId)));
 
 // ---------------------------------------------------------------------------------------------
 // CSV exports
@@ -470,7 +475,7 @@ const runAdminExportCsv = traced('adminExportCsv', async (request = {}) => {
     count: rows.length
   };
 });
-export const adminExportCsv = webMethod(Permissions.Admin, async (request) => answer(() => runAdminExportCsv(request)));
+export const adminExportCsv = webMethod(Permissions.Anyone, async (request) => answer(() => runAdminExportCsv(request)));
 
 // ---------------------------------------------------------------------------------------------
 // Settings
@@ -493,7 +498,7 @@ function settingsForScreen(settings) {
 }
 
 const runAdminGetSettings = traced('adminGetSettings', async () => settingsForScreen(await getSettings()));
-export const adminGetSettings = webMethod(Permissions.Admin, async () => answer(() => runAdminGetSettings()));
+export const adminGetSettings = webMethod(Permissions.Anyone, async () => answer(() => runAdminGetSettings()));
 
 function wholeNumber(value, label, min, max) {
   const number = Number(value);
@@ -551,4 +556,4 @@ const runAdminSaveSettings = traced('adminSaveSettings', async (values = {}) => 
   });
   return settingsForScreen(await saveSettings(changes));
 });
-export const adminSaveSettings = webMethod(Permissions.Admin, async (values) => answer(() => runAdminSaveSettings(values)));
+export const adminSaveSettings = webMethod(Permissions.Anyone, async (values) => answer(() => runAdminSaveSettings(values)));
