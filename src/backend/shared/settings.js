@@ -26,7 +26,12 @@ export const TRIP_RULES = ['depositPercent', 'balanceDaysBefore', 'holdDays', 'm
 
 const isSet = (value) => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
 
-/** The settings as they apply to one trip. */
+const chosen = (value) => (Array.isArray(value) ? value.filter(Boolean) : []);
+
+/**
+ * The settings as they apply to one trip. Trips.paymentMethods (card, transfer, cheque, ancv, eusko, cash) is the
+ * exact list for this trip; empty means the methods of the settings, plus the card.
+ */
 export function settingsForTrip(settings, trip) {
   const own = {};
   TRIP_RULES.forEach((key) => {
@@ -34,7 +39,19 @@ export function settingsForTrip(settings, trip) {
       own[key] = Number(trip[key]);
     }
   });
+  const methods = chosen(trip && trip.paymentMethods);
+  if (methods.length) {
+    own.enabledMethods = methods.filter((method) => method !== 'card');
+    own.cardAllowed = methods.includes('card');
+    own.generalMethods = settings.enabledMethods;
+  }
   return { ...settings, ...own };
+}
+
+/** Trips.insuranceIds: the insurances offered for this trip. Empty means all of them. */
+export function insurancesForTrip(insurances, trip) {
+  const ids = chosen(trip && trip.insuranceIds);
+  return ids.length ? insurances.filter((insurance) => ids.includes(insurance._id)) : insurances;
 }
 
 export async function getSettings() {

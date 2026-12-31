@@ -13,8 +13,8 @@ const TRIP_OPTIONS = 'TripOptions';
  * Filtering by level, activity and month is done on the page from this one list.
  */
 export const getTrips = webMethod(Permissions.Anyone, async () => {
-  const { trips, optionsOf } = await loadUpcomingTrips();
-  return trips.map((trip) => toTripCard(trip, optionsOf(trip)));
+  const { trips, optionsOf, guidePhotoOf } = await loadUpcomingTrips();
+  return trips.map((trip) => ({ ...toTripCard(trip, optionsOf(trip)), guidePhoto: guidePhotoOf(trip) }));
 });
 
 /** Everything the page "Detail" (/sejour/<slug>) shows for one trip. */

@@ -6,6 +6,7 @@
 // the form the CMS keeps ("wix:image://..." / "wix:document://..."). An address that is already what the
 // row holds is kept untouched, so nothing is lost by saving.
 import { toStaticFileUrl, toStaticImageUrl } from 'backend/shared/format';
+import { OFFLINE_METHODS, ONLINE_METHODS } from 'backend/payments/paymentMethods';
 
 export const LIMITS = {
   title: 120,
@@ -13,6 +14,7 @@ export const LIMITS = {
   description: 5000,
   longText: 10000,
   options: 20,
+  photos: 20,
   optionLabel: 60,
   filterValues: 10,
   filterValue: 40,
@@ -122,6 +124,22 @@ export function toDocumentValue(input, previous = '') {
   return `wix:document://v1/ugd/${found[1]}/${name}`;
 }
 
+/**
+ * The other photos of a trip, typed one address per line, as the CMS gallery keeps them. A photo that is already in
+ * the row keeps everything the CMS knows about it (its size, its text).
+ */
+export function toGalleryValue(typed, previous) {
+  const before = Array.isArray(previous) ? previous.filter((item) => item && item.src) : [];
+  const lines = [...new Set(text(typed).split(/\s+/).filter(Boolean))];
+  if (lines.length > LIMITS.photos) {
+    throw new Error(`Autres photos : ${LIMITS.photos} au plus.`);
+  }
+  return lines.map((line) => {
+    const known = before.find((item) => item.src === line || toStaticImageUrl(item.src) === line);
+    return known || { type: 'image', src: toImageValue(line), title: '', description: '' };
+  });
+}
+
 // ---------- lists (the home page filters) ----------
 
 /** A list typed as a list or as one comma separated text: trimmed, without doubles, without blanks. */
@@ -215,7 +233,7 @@ function cleanOption(option, number) {
 }
 
 /**
- * What the trip form sent, checked and cleaned. Returns { id, fields, options, image, techSheetPdf, longTexts }:
+ * What the trip form sent, checked and cleaned. Returns { id, fields, options, image, techSheetPdf, photos, insuranceIds, longTexts }:
  * `fields` are the columns of the Trips row, `options` the price lines in the order to keep, and the rest is
  * turned into what the CMS keeps by saveTrip, which knows the row as it was.
  * The slug is not changed here once the trip exists (links to it are already shared).
@@ -287,6 +305,13 @@ export function cleanTripInput(input) {
   Object.entries(RULES).forEach(([key, rule]) => {
     fields[key] = cleanRule(source[key], rule);
   });
+  // Nothing ticked: undefined, the column stays empty and the general choice applies.
+  const ticked = (value) => (Array.isArray(value) ? [...new Set(value.map(text).filter(Boolean))] : []);
+  const methods = ticked(source.paymentMethods);
+  if (methods.some((method) => ![...ONLINE_METHODS, ...OFFLINE_METHODS].includes(method))) {
+    throw new Error('Moyen de règlement inconnu.');
+  }
+  fields.paymentMethods = methods.length ? methods : undefined;
   const longTexts = {};
   Object.entries(PAGE_LONG_TEXTS).forEach(([key, label]) => {
     longTexts[key] = longText(source[key], label);
@@ -312,7 +337,7 @@ export function cleanTripInput(input) {
     throw new Error('Ajoutez au moins une formule (un prix) avant de rendre le séjour visible.');
   }
 
-  return { id, fields, options, image: text(source.image), techSheetPdf: text(source.techSheetPdf), longTexts };
+  return { id, fields, options, image: text(source.image), techSheetPdf: text(source.techSheetPdf), photos: text(source.photos), insuranceIds: ticked(source.insuranceIds), longTexts };
 }
 
 // ---------- an insurance ----------

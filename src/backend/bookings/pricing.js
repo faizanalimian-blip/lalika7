@@ -2,7 +2,7 @@ import wixData from 'wix-data';
 import { couponAmount, loadCoupon } from 'backend/bookings/coupons';
 import { addDays, dayNumber, formatLongDate, formatMoney, isFromToday } from 'backend/shared/format';
 import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
-import { getSettings, settingsForTrip } from 'backend/shared/settings';
+import { getSettings, insurancesForTrip, settingsForTrip } from 'backend/shared/settings';
 
 // All prices are worked out here, on the server. The browser only ever displays them.
 const TRIPS = 'Trips';
@@ -60,7 +60,7 @@ export async function loadBookingContext({ tripId, optionId, insuranceId, coupon
   if (!option || refId(option.trip) !== trip._id) {
     throw new Error("Cette formule n'est pas disponible.");
   }
-  if (insuranceId && (!insurance || !insurance.active)) {
+  if (insuranceId && (!insurance || !insurance.active || !insurancesForTrip([insurance], trip).length)) {
     throw new Error("Cette assurance n'est pas disponible.");
   }
 

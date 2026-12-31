@@ -17,10 +17,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PRICE_CHANGED = 'Le prix vient de changer. Vérifiez le nouveau montant, puis validez à nouveau.';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Card first, and only when Systempay is ready; then the offline methods Caroline switched on.
+// Card first, and only when Systempay is ready; then the offline methods Caroline switched on (for all trips or this one).
 export async function allowedMethods(settings) {
   const offline = OFFLINE_METHODS.filter((method) => settings.enabledMethods.includes(method));
-  return canMakeKeys() && (await isCardReady()) ? ['card', ...offline] : offline;
+  const card = settings.cardAllowed !== false && canMakeKeys() && (await isCardReady());
+  const methods = card ? ['card', ...offline] : offline;
+  // A trip paid by card only, on a day the card is off: better the usual methods than no way to book.
+  return methods.length ? methods : OFFLINE_METHODS.filter((method) => (settings.generalMethods || []).includes(method));
 }
 
 // Text from a visitor is trimmed and cut to a sensible length.

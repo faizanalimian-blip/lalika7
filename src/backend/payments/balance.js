@@ -8,7 +8,7 @@ import wixData from 'wix-data';
 import { BOOKINGS, TRIPS, getLead, getRow, updateBooking } from 'backend/bookings/bookingData';
 import { formatDateRange, formatLongDate, formatMoney, tripPageUrl } from 'backend/shared/format';
 import { METHOD_LABELS, documentFor, instructionsFor } from 'backend/payments/paymentMethods';
-import { getSettings } from 'backend/shared/settings';
+import { getSettings, settingsForTrip } from 'backend/shared/settings';
 import { isCardReady } from 'backend/payments/systempayConfig';
 import { debugLog } from 'backend/shared/debugLog';
 
@@ -144,9 +144,11 @@ export async function loadBalanceView(request = {}) {
   const key = String(request.key || '').trim();
 
   const state = stateOf(booking);
-  const [trip, lead, settings] = await Promise.all([getRow(TRIPS, idOf(booking.trip)), getLead(booking), getSettings()]);
+  const [trip, lead, general] = await Promise.all([getRow(TRIPS, idOf(booking.trip)), getLead(booking), getSettings()]);
   // The card has its own button on the page: a booking made by card shows the transfer as the other way to pay.
-  const method = booking.paymentMethod === 'card' ? 'transfer' : booking.paymentMethod;
+  const settings = settingsForTrip(general, trip);
+  const other = settings.enabledMethods.includes('transfer') ? 'transfer' : settings.enabledMethods[0] || '';
+  const method = booking.paymentMethod === 'card' ? other : booking.paymentMethod;
   const owes = state === 'balance' || state === 'deposit';
   const view = {
     state,
@@ -162,14 +164,15 @@ export async function loadBalanceView(request = {}) {
     // The date the balance is due, or the date the place is held until while the first payment is awaited.
     dueText: state === 'balance' && booking.balanceDueDate ? formatLongDate(booking.balanceDueDate) : state === 'deposit' && booking.holdUntil ? formatLongDate(booking.holdUntil) : '',
     methodLabel: METHOD_LABELS[method] || '',
-    instructions: owes ? instructionsFor(settings, METHOD_LABELS[method] ? method : 'transfer') : '',
+    instructions: owes && method ? instructionsFor(settings, METHOD_LABELS[method] ? method : 'transfer') : '',
     document: owes ? documentFor(settings, method) : null,
     infoUrl: tripPageUrl(trip),
     // The card button: only when something is due and the Systempay secrets are set (see systempayConfig.js).
     canPayByCard: false,
     payUrl: ''
   };
-  if (owes && (await isCardReady())) {
+  // A customer who booked by card can always finish by card.
+  if (owes && (settings.cardAllowed !== false || booking.paymentMethod === 'card') && (await isCardReady())) {
     view.canPayByCard = true;
     view.payUrl = payPath(booking.reference, key);
   }

@@ -12,6 +12,7 @@
 //     #tripDates (text, the paragraph under the title)
 //     #tripPrice (text, the amount after "Price:")
 //     #tripButton (button: "Voir le séjour")
+//     #tripGuidePhoto (image, round: the guide of the trip; optional)
 //   The 5 filters (dropdowns), all optional, the page works without them:
 //     #levelFilter     "Choisis la difficulté"           Niveau 1, 2, 3
 //     #activityFilter  "Choisis l'activité"              En étoile, Rando, Raquette...
@@ -134,6 +135,7 @@ function setUpRepeater() {
         // Each field is set on its own: one wrong ID never stops the rest of the card.
         setProp($item, '#tripImage', 'src', trip.image);
         setProp($item, '#tripImage', 'alt', trip.title);
+        showGuide($item, trip);
         setProp($item, '#tripPlaces', 'text', trip.placesBadge);
         setProp($item, '#tripLodging', 'text', trip.lodging);
         setProp($item, '#tripLocation', 'text', trip.location);
@@ -147,6 +149,22 @@ function setUpRepeater() {
         clickOn($item, '#tripImage', () => openDetails(trip));
         clickOn($item, '#tripTitle', () => openDetails(trip));
     });
+}
+
+// The round photo of the guide. Hidden when there is none; nothing happens when the card has no such element.
+function showGuide($item, trip) {
+    try {
+        const photo = $item('#tripGuidePhoto');
+        if (trip.guidePhoto) {
+            photo.src = trip.guidePhoto;
+            photo.alt = trip.guide;
+            photo.tooltip = trip.guide;
+        } else {
+            photo.hide();
+        }
+    } catch (error) {
+        debug('no guide photo on this card (#tripGuidePhoto):', error && error.message);
+    }
 }
 
 function setProp($item, id, prop, value) {

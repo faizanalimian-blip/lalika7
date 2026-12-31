@@ -15,6 +15,7 @@ import {
   cleanInsuranceInput,
   cleanTripInput,
   toDocumentValue,
+  toGalleryValue,
   toImageValue
 } from 'backend/trips/catalog';
 import { htmlToList, htmlToProgramme, listToHtml, programmeToHtml, toRichText } from 'backend/trips/richText';
@@ -50,6 +51,9 @@ function blankTrip() {
     description: '',
     image: '',
     imageUrl: '',
+    photoUrls: [],
+    paymentMethods: [],
+    insuranceIds: [],
     totalPlaces: '',
     manualPlacesTaken: 0,
     bookedPlaces: 0,
@@ -110,9 +114,10 @@ async function loadChoices() {
 export async function loadTripForEdit(tripId) {
   const choices = await loadChoices();
   // The general rules, shown in the empty boxes of the form.
-  const rules = pickRules(await getSettings());
+  const [settings, insurances] = await Promise.all([getSettings(), listInsurances()]);
+  const rules = pickRules(settings);
   if (!tripId) {
-    return { trip: blankTrip(), choices, rules };
+    return { trip: blankTrip(), choices, rules, insurances };
   }
   const row = await getRow(TRIPS, String(tripId));
   if (!row) {
@@ -145,6 +150,9 @@ export async function loadTripForEdit(tripId) {
       description: row.description || '',
       image: row.image || '',
       imageUrl: toStaticImageUrl(row.image),
+      photoUrls: (Array.isArray(row.photos) ? row.photos : []).map((item) => toStaticImageUrl(item && item.src)).filter(Boolean),
+      paymentMethods: list(row.paymentMethods),
+      insuranceIds: list(row.insuranceIds),
       totalPlaces: Number(row.totalPlaces) || 0,
       manualPlacesTaken: Number(row.manualPlacesTaken) || 0,
       bookedPlaces: Number(live.placesBooked) || 0,
@@ -174,7 +182,8 @@ export async function loadTripForEdit(tripId) {
       waitlistCount: waiting.length
     },
     choices,
-    rules
+    rules,
+    insurances
   };
 }
 
@@ -218,11 +227,17 @@ export async function saveTrip(input) {
   }
   debugLog('catalog', existing ? 'saving a trip' : 'creating a trip', { tripId: clean.id || 'new', slug: clean.fields.slug, published: clean.fields.published, options: clean.options.length, photoAddress: clean.image ? 'given' : 'none' });
   const before = existing || {};
+  const photos = toGalleryValue(clean.photos, before.photos);
+  // An insurance deleted since is forgotten.
+  const known = clean.insuranceIds.length ? (await listInsurances()).map((insurance) => insurance._id) : [];
+  const insuranceIds = clean.insuranceIds.filter((insuranceId) => known.includes(insuranceId));
   const { programme, included, notIncluded } = clean.longTexts;
+  // undefined: the column is left empty
   const fields = {
     ...clean.fields,
     image: toImageValue(clean.image, before.image || ''),
-    // undefined: the column is left empty
+    photos: photos.length ? photos : undefined,
+    insuranceIds: insuranceIds.length ? insuranceIds : undefined,
     techSheetPdf: toDocumentValue(clean.techSheetPdf, before.techSheetPdf || '') || undefined,
     programme: toRichText(programme, before.programme, htmlToProgramme, programmeToHtml),
     included: toRichText(included, before.included, htmlToList, listToHtml),

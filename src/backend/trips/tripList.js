@@ -6,6 +6,7 @@ import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
 
 const TRIPS = 'Trips';
 const TRIP_OPTIONS = 'TripOptions';
+const GUIDES = 'Guides';
 
 // "Plus que X places" shows at this many places left, or fewer.
 const LOW_PLACES_THRESHOLD = 3;
@@ -46,16 +47,28 @@ function groupOptionsByTrip(options) {
   return byTrip;
 }
 
-/** The upcoming trips as they are in the CMS (places counted live), and the price lines of a trip. */
+// The photo of each guide, by name (Guides.name = Trips.guideName). The list of trips must show without it too.
+async function loadGuidePhotos() {
+  try {
+    const { items } = await wixData.query(GUIDES).limit(100).find({ suppressAuth: true });
+    return new Map(items.map((guide) => [guide.name, guide.photo || '']));
+  } catch (error) {
+    console.error('[trips] the guides could not be read', (error && error.message) || error);
+    return new Map();
+  }
+}
+
+/** The upcoming trips as they are in the CMS (places counted live), their price lines and the photo of their guide. */
 export async function loadUpcomingTrips() {
-  const [tripsResult, optionsResult] = await Promise.all([
+  const [tripsResult, optionsResult, guidePhotos] = await Promise.all([
     wixData
       .query(TRIPS)
       .eq('published', true)
       .ascending('startDate')
       .limit(100)
       .find(),
-    wixData.query(TRIP_OPTIONS).ascending('sortOrder').limit(1000).find()
+    wixData.query(TRIP_OPTIONS).ascending('sortOrder').limit(1000).find(),
+    loadGuidePhotos()
   ]);
 
   // The date is checked here, not in the query: a "Date" field holds text, which a query cannot
@@ -68,7 +81,11 @@ export async function loadUpcomingTrips() {
   );
 
   const byTrip = groupOptionsByTrip(optionsResult.items);
-  return { trips, optionsOf: (trip) => byTrip.get(trip._id) || [] };
+  return {
+    trips,
+    optionsOf: (trip) => byTrip.get(trip._id) || [],
+    guidePhotoOf: (trip) => guidePhotos.get(trip.guideName) || trip.guidePhoto || ''
+  };
 }
 
 /** A trip as the cards of the site show it. */

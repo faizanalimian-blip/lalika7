@@ -21,7 +21,7 @@ import { getPlacesLeft } from 'backend/bookings/places';
 import { insuranceCost } from 'backend/bookings/pricing';
 import { allowedMethods } from 'backend/bookings/bookingCreate';
 import { METHOD_LABELS } from 'backend/payments/paymentMethods';
-import { getSettings, settingsForTrip } from 'backend/shared/settings';
+import { getSettings, insurancesForTrip, settingsForTrip } from 'backend/shared/settings';
 import { loadUpcomingTrips, toTripCard } from 'backend/trips/tripList';
 
 const NOT_AVAILABLE = "Ce séjour n'est plus disponible.";
@@ -193,6 +193,13 @@ function shortBio(guide) {
 
 const meeting = (day, time, place) => ({ when: [formatWeekday(day), time].filter(Boolean).join(', '), place: place || '' });
 
+// The main photo, then the others (Trips.photos, a gallery), cut to the size of the frame by Wix.
+function photosOf(trip) {
+  const others = (Array.isArray(trip.photos) ? trip.photos : []).map((item) => (typeof item === 'string' ? item : (item && item.type !== 'video' && item.src) || ''));
+  const addresses = [trip.image, ...others].map(toStaticImageUrl).filter(Boolean);
+  return [...new Set(addresses)].map((address) => ({ src: `${address}/v1/fill/w_1366,h_846,al_c,q_85/lilika.jpg`, alt: trip.title || '' }));
+}
+
 /** The whole page of one trip. Throws our own sentence when the trip is hidden, over or unknown. */
 export async function loadTripDetail(slug) {
   const { trips, optionsOf } = await loadUpcomingTrips();
@@ -201,7 +208,7 @@ export async function loadTripDetail(slug) {
     throw new Error(NOT_AVAILABLE);
   }
 
-  const [general, rowsOfCms, guides, insurances, tiers] = await Promise.all([
+  const [general, rowsOfCms, guides, allInsurances, tiers] = await Promise.all([
     getSettings(),
     readRows('InfoSections', wixData.query('InfoSections').eq('active', true).include('onlyTrips', 'exceptTrips').limit(50)),
     readRows('Guides', wixData.query('Guides').eq('name', trip.guideName || '').limit(1)),
@@ -209,6 +216,7 @@ export async function loadTripDetail(slug) {
     readRows('CancellationTiers', wixData.query('CancellationTiers').limit(20))
   ]);
   const settings = settingsForTrip(general, trip);
+  const insurances = insurancesForTrip(allInsurances, trip);
   const methods = await allowedMethods(settings);
 
   // The cheapest price first: it is the one shown in big.
@@ -230,6 +238,7 @@ export async function loadTripDetail(slug) {
     title: trip.title || '',
     image: trip.image || '',
     imageUrl: toStaticImageUrl(trip.image),
+    photos: photosOf(trip),
     dates: formatDateRange(trip.startDate, end),
     location: card.location,
     lodging: card.lodging,

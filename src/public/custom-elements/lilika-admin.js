@@ -15,7 +15,7 @@ const TAG = 'lilika-admin';
 // Never logs what a customer typed, nor the content of an answer. Set DEBUG to false to silence them.
 const DEBUG = true;
 // Tells which version of the code runs on the test site. Change it when the code changes.
-const BUILD = '2026-12-30 trip rules + notification address';
+const BUILD = '2026-12-31 photos, payment methods and insurances per trip';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // What a clicked button or a sent form carries, for the debug lines: ids and small codes, never a typed text.
 const SAFE_DATA = ['tab', 'lang', 'i', 'kind', 'page', 'size', 'status', 'trip'];
@@ -205,6 +205,13 @@ const EN = {
   'Période': 'Period',
   'Durée': 'Duration',
   'Visibilité': 'Visibility',
+  'Autres photos (facultatif)': 'Other photos (optional)',
+  "Une adresse par ligne, dans l'ordre d'affichage. Elles passent après la photo principale sur la page du séjour. Pour en envoyer plusieurs d'un coup : CMS, collection Trips, colonne « Other photos ».": 'One address per line, in display order. They come after the main photo on the trip page. To upload several at once: CMS, collection Trips, column "Other photos".',
+  'Maximum. Le nombre total de places est plus haut, dans « Places ».': 'Maximum. The total number of places is higher up, in "Places".',
+  'Moyens de règlement de ce séjour': 'Payment methods of this trip',
+  'Cochez ceux que vous acceptez pour ce séjour. Rien de coché : les mêmes que dans les paramètres, et la carte.': 'Tick the ones you accept for this trip. Nothing ticked: the same as in the settings, and the card.',
+  'Assurances de ce séjour': 'Insurance of this trip',
+  'Cochez celles à proposer pour ce séjour. Rien de coché : toutes.': 'Tick the ones to offer for this trip. Nothing ticked: all of them.',
   'Règles de ce séjour (facultatif)': 'Rules of this trip (optional)',
   "Laissez vide pour garder les paramètres généraux (en gris). L'acompte en euros d'une formule passe avant l'acompte en %.": 'Leave empty to keep the general settings (in grey). The deposit in euros of an option comes before the deposit in %.',
   'Acompte de ce séjour (%)': 'Deposit of this trip (%)',
@@ -434,6 +441,7 @@ const EN_ERRORS = [
   [/^(.+) : (\d+) valeurs au plus, (\d+) caractères chacune\.$/, (m, translate) => `${translate(m[1])}: ${m[2]} values at most, ${m[3]} characters each.`],
   [/^(.+) : un nombre( entier)? entre (\d+) et (\d+), ou vide\.$/, (m, translate) => `${translate(m[1])}: a ${m[2] ? 'whole ' : ''}number between ${m[3]} and ${m[4]}, or empty.`],
   [/^Formules : (\d+) au plus\.$/, (m) => `Options: ${m[1]} at most.`],
+  [/^Autres photos : (\d+) au plus\.$/, (m) => `Other photos: ${m[1]} at most.`],
   [/^Formule (\d+) : donnez un nom \((\d+) caractères au plus\)\.$/, (m) => `Option ${m[1]}: give it a name (${m[2]} characters at most).`],
   [/^Formule (\d+) : le prix doit être un nombre supérieur à 0\.$/, (m) => `Option ${m[1]}: the price must be a number above 0.`],
   [/^Formule (\d+) : l'acompte doit être un nombre supérieur à 0 et inférieur au prix\.$/, (m) => `Option ${m[1]}: the deposit must be a number above 0 and below the price.`],
@@ -759,6 +767,10 @@ small { color: var(--muted); }
 .more { margin-bottom: 16px; }
 .more summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .more summary:focus-visible { outline: 3px solid rgba(219, 116, 20, 0.45); outline-offset: 2px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumbs:empty { display: none; }
+.thumbs img { width: 120px; height: 80px; }
+.filter .sub { margin: 2px 0 8px; }
 .filter { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px 4px; margin: 0 0 12px; min-width: 0; }
 .filter legend { font-weight: 700; padding: 0 6px; }
 code { background: #F3F3F3; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
@@ -1702,6 +1714,9 @@ class LilikaAdmin extends HTMLElement {
       description: trip.description,
       // The address of the picture as people know it; saving it unchanged keeps the picture as it is.
       image: trip.imageUrl || trip.image || '',
+      photos: trip.photoUrls.join('\n'),
+      paymentMethods: [...trip.paymentMethods],
+      insuranceIds: [...trip.insuranceIds],
       totalPlaces: String(trip.totalPlaces),
       manualPlacesTaken: String(trip.manualPlacesTaken),
       published: trip.published,
@@ -1759,8 +1774,8 @@ class LilikaAdmin extends HTMLElement {
     this._say('', '');
     this._content.innerHTML = this._loadingHtml();
     try {
-      const { trip, choices, rules } = await this._rpc('getTrip', { id });
-      this._openEditor('trip', this._tripDraft(trip), { trip, choices, rules, slugTouched: false });
+      const { trip, choices, rules, insurances } = await this._rpc('getTrip', { id });
+      this._openEditor('trip', this._tripDraft(trip), { trip, choices, rules, insurances, slugTouched: false });
     } catch (error) {
       this._say('error', this._errorText(error));
       this._renderContent();
@@ -1847,7 +1862,7 @@ class LilikaAdmin extends HTMLElement {
       }
     } else if (key === 'slug') {
       editor.meta.slugTouched = true;
-    } else if (key === 'image') {
+    } else if (key === 'image' || key === 'photos') {
       this._renderPhoto();
     } else if (key === 'type' && editor.kind === 'insurance') {
       this._renderContent();
@@ -1863,8 +1878,14 @@ class LilikaAdmin extends HTMLElement {
     if (!box || !this._editor) {
       return;
     }
-    const address = /^https:\/\//i.test(this._editor.draft.image) ? safeHref(this._editor.draft.image) : '';
-    box.innerHTML = address ? `<img src="${esc(address)}" alt="" loading="lazy">` : '';
+    const { image, photos } = this._editor.draft;
+    const pictures = (typed) => String(typed || '').split(/\s+/).filter((address) => /^https:\/\//i.test(address)).map(safeHref).filter(Boolean);
+    const show = (address) => `<img src="${esc(address)}" alt="" loading="lazy">`;
+    box.innerHTML = pictures(image).slice(0, 1).map(show).join('');
+    const others = this._root.getElementById('e-photos-list');
+    if (others) {
+      others.innerHTML = pictures(photos).map(show).join('');
+    }
   }
 
   _renderEditor() {
@@ -1916,6 +1937,10 @@ class LilikaAdmin extends HTMLElement {
       `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"${extra}></label>`;
     const choice = (key, label, hint) =>
       `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" list="dl-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"><datalist id="dl-${key}">${choices[key].map((value) => `<option value="${esc(value)}"></option>`).join('')}</datalist>${hint ? `<small>${t(hint)}</small>` : ''}</label>`;
+    const box = (key, value, label, note = '') =>
+      `<label><input type="checkbox" data-f="${key}" data-list="${key}" value="${esc(value)}"${draft[key].includes(value) ? ' checked' : ''}>${esc(label)}${note ? `<span class="tag">${esc(note)}</span>` : ''}</label>`;
+    const methods = Object.keys(METHOD_FIELD_LABELS).map((method) => box('paymentMethods', method, this._methodLabel(method))).join('');
+    const insurances = (meta.insurances || []).map((insurance) => box('insuranceIds', insurance._id, insurance.name, insurance.active ? '' : this._t('Désactivée'))).join('');
     const long = (key, label, hint, rows) =>
       `<label class="field"><span>${t(label)}</span><textarea data-f="${key}" id="e-${key}" maxlength="10000" rows="${rows}">${esc(draft[key])}</textarea><small>${t(hint)}</small></label>`;
     const rule = (key, label, hint) =>
@@ -1951,10 +1976,14 @@ class LilikaAdmin extends HTMLElement {
         <h4>${t('Règles de ce séjour (facultatif)')}</h4>
         <p class="sub" style="margin-bottom:10px">${t("Laissez vide pour garder les paramètres généraux (en gris). L'acompte en euros d'une formule passe avant l'acompte en %.")}</p>
         <div class="form-row">${rule('depositPercent', 'Acompte (%)', "Part payée à l'inscription")}${rule('balanceDaysBefore', 'Solde (jours avant le départ)', 'Date limite du solde')}</div>
-        <div class="form-row">${rule('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne')}${rule('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum')}</div>
+        <div class="form-row">${rule('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne')}${rule('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum. Le nombre total de places est plus haut, dans « Places ».')}</div>
+        <fieldset class="filter"><legend>${t('Moyens de règlement de ce séjour')}</legend><p class="sub">${t('Cochez ceux que vous acceptez pour ce séjour. Rien de coché : les mêmes que dans les paramètres, et la carte.')}</p><div class="checks">${methods}</div></fieldset>
+        ${insurances ? `<fieldset class="filter"><legend>${t('Assurances de ce séjour')}</legend><p class="sub">${t('Cochez celles à proposer pour ce séjour. Rien de coché : toutes.')}</p><div class="checks">${insurances}</div></fieldset>` : ''}
         <h4>${t('Photo et description')}</h4>
         <label class="field"><span>${t('Photo du séjour (adresse)')}</span><input data-f="image" id="e-image" value="${esc(draft.image)}" placeholder="https://static.wixstatic.com/media/..." autocomplete="off"><small>${t("Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.")}</small></label>
         <div class="photo" id="e-photo"></div>
+        <label class="field"><span>${t('Autres photos (facultatif)')}</span><textarea data-f="photos" id="e-photos" rows="4" placeholder="https://static.wixstatic.com/media/...">${esc(draft.photos)}</textarea><small>${t("Une adresse par ligne, dans l'ordre d'affichage. Elles passent après la photo principale sur la page du séjour. Pour en envoyer plusieurs d'un coup : CMS, collection Trips, colonne « Other photos ».")}</small></label>
+        <div class="photo thumbs" id="e-photos-list"></div>
         <label class="field"><span>${t('Description (facultatif)')}</span><textarea data-f="description" id="e-description" maxlength="5000">${esc(draft.description)}</textarea></label>
         <h4>${t('Page du séjour (facultatif)')}</h4>
         <div class="form-row">${text('startTime', 'Heure de début', ' placeholder="9h30"')}${text('startPlace', 'Lieu de rendez-vous')}</div>
@@ -2042,6 +2071,9 @@ class LilikaAdmin extends HTMLElement {
       guideName: draft.guideName,
       description: draft.description,
       image: draft.image,
+      photos: draft.photos,
+      paymentMethods: draft.paymentMethods,
+      insuranceIds: draft.insuranceIds,
       totalPlaces: draft.totalPlaces,
       manualPlacesTaken: draft.manualPlacesTaken,
       published: draft.published,

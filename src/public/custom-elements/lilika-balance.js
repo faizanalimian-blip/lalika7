@@ -434,13 +434,15 @@ class LilikaBalance extends HTMLElement {
       </div>`
         : '';
       const document = data.document && safeHref(data.document.url) ? `<a class="btn secondary" href="${esc(safeHref(data.document.url))}" target="_blank" rel="noopener">${esc(data.document.label)}</a>` : '';
-      body = `${cardPanel}<div class="panel">
+      // A trip that only takes the card has no other way to show.
+      const otherPanel = cardPanel && !data.methodLabel ? '' : `<div class="panel">
         <h3>${cardPanel ? 'Autre moyen de règlement' : 'Comment régler'}</h3>
         ${data.methodLabel ? `<p class="method">${esc(data.methodLabel)}</p>` : ''}
         <p class="instructions">${esc(data.instructions)}</p>
         ${document}
         <p class="hint">Indiquez toujours votre référence <strong>${ref}</strong> avec votre règlement. Nous vous écrivons dès que nous l'avons reçu.</p>
       </div>`;
+      body = cardPanel + otherPanel;
     } else if (data.state === 'paid') {
       body = `<div class="panel"><p class="notice ok" role="status">Merci, nous avons bien reçu l'ensemble de vos règlements. À bientôt en montagne.</p></div>`;
     } else {

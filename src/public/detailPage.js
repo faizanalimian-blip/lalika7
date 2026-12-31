@@ -5,6 +5,8 @@
 // If an element is deleted and made again it gets a new ID: change it here.
 // The section "Informations utiles" is the custom element #customElement1:
 //   Choose Source > Velo file > lilika-trip-info.js, tag name: lilika-trip-info
+// Several photos: a custom element #tripPhotos on the main photo, same size (lilika-trip-photos.js, tag
+// lilika-trip-photos). Without it, the page shows the main photo only.
 import wixLocation from 'wix-location-frontend';
 import wixSeo from 'wix-seo-frontend';
 import wixWindow from 'wix-window-frontend';
@@ -12,6 +14,7 @@ import { getTripDetail, getTrips } from 'backend/trips/trips.web';
 import { bookingPath, detailPath, goTo } from 'public/links.js';
 
 const INFO_ELEMENT = '#customElement1';
+const PHOTOS_ELEMENT = '#tripPhotos';
 const OPEN_ALL = '#button21';
 
 // Debug logs (temporary): open the browser console (F12) and look for "[debug detail]". Set DEBUG to false to silence them.
@@ -69,7 +72,7 @@ const DETAIL_GROUPS = { '#text280': '#group2', '#text281': '#group3', '#text282'
 
 // Everything that has no sense without a trip.
 const TRIP_PARTS = [
-  '#image103', '#box1', '#group2', '#group3', '#group4', '#group5', '#group6', '#text285', '#box2', '#text292', '#box3',
+  '#image103', PHOTOS_ELEMENT, '#box1', '#group2', '#group3', '#group4', '#group5', '#group6', '#text285', '#box2', '#text292', '#box3',
   '#text302', OPEN_ALL, INFO_ELEMENT, '#box4', '#group12'
 ];
 
@@ -151,6 +154,15 @@ export async function initDetailPage($w) {
       $w('#image103').alt = trip.title;
     });
   }
+  attempt('photos', () => {
+    const gallery = $w(PHOTOS_ELEMENT);
+    if (typeof gallery.setAttribute === 'function' && trip.photos.length) {
+      gallery.setAttribute('photos', JSON.stringify(trip.photos));
+      $w('#image103').hide();
+    } else {
+      debug('no gallery on the page (#tripPhotos): only the main photo is shown');
+    }
+  });
   setText('#text278', trip.title);
   setText('#text279', trip.dates);
   ['location', 'lodging', 'level', 'format', 'group'].forEach((name) => {

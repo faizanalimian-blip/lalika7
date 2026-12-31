@@ -4,7 +4,7 @@ import wixData from 'wix-data';
 import { mediaManager } from 'wix-media-backend';
 import { formatDateRange, formatMoney, isFromToday, toStaticImageUrl, tripPageUrl } from 'backend/shared/format';
 import { getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
-import { getSettings, settingsForTrip } from 'backend/shared/settings';
+import { getSettings, insurancesForTrip, settingsForTrip } from 'backend/shared/settings';
 import { METHOD_LABELS, documentFor, instructionsFor } from 'backend/payments/paymentMethods';
 import { allowedMethods, saveBooking } from 'backend/bookings/bookingCreate';
 
@@ -50,7 +50,7 @@ export const getBookingConfig = webMethod(Permissions.Anyone, async (slug) => an
   const methods = await allowedMethods(settings);
 
   const insurances = await Promise.all(
-    insurancesResult.items.map(async (insurance) => ({
+    insurancesForTrip(insurancesResult.items, trip).map(async (insurance) => ({
       _id: insurance._id,
       name: insurance.name,
       description: insurance.description || '',

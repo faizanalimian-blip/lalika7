@@ -2,6 +2,7 @@ import { Permissions, webMethod } from 'wix-web-module';
 import { answer } from 'backend/shared/answer';
 import { formatMoney } from 'backend/shared/format';
 import { calculateQuote, insuranceCost, loadActiveInsurances, loadBookingContext } from 'backend/bookings/pricing';
+import { insurancesForTrip } from 'backend/shared/settings';
 
 /**
  * Live price for the booking page. The browser sends only choices (ids and counts),
@@ -20,7 +21,7 @@ export const getQuote = webMethod(Permissions.Anyone, async (request = {}) => an
   return {
     ...quote,
     balanceDueDate: quote.balanceDueDate ? quote.balanceDueDate.toISOString() : null,
-    insuranceOffers: insurances.map((insurance) => {
+    insuranceOffers: insurancesForTrip(insurances, context.trip).map((insurance) => {
       const amount = insuranceCost(insurance, quote.tripTotal, quote.participants);
       return { _id: insurance._id, amount, display: formatMoney(amount) };
     })
