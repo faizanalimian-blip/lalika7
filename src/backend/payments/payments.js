@@ -6,6 +6,7 @@ import { round2 } from 'backend/bookings/pricing';
 import { OFFLINE_METHODS } from 'backend/payments/paymentMethods';
 import { getPlacesLeft, syncPlacesBooked, withLivePlaces } from 'backend/bookings/places';
 import { sendPaymentReceivedEmail } from 'backend/emails/emails';
+import { invoiceAfterPayment } from 'backend/invoices/invoices';
 import { BOOKINGS, PAYMENTS, TRIPS, getLead, getRow, updateBooking } from 'backend/bookings/bookingData';
 
 const CENT = 0.005;
@@ -107,6 +108,7 @@ export async function recordPayment({ bookingId, amount, method, note = '' }) {
 
   const lead = await getLead(updated);
   await sendPaymentReceivedEmail({ booking: updated, trip, lead, amount: received, method });
+  await invoiceAfterPayment(payment._id);
 
   return { status, type, amountPaid: paidAfter, balanceDue: changes.balanceDue, reopened: reopening };
 }
@@ -219,6 +221,9 @@ export async function recordOnlinePayment({ reference, transactionUuid, amountCe
   if (applies && trip && sendEmails) {
     const lead = await getLead(updated);
     await sendPaymentReceivedEmail({ booking: updated, trip, lead, amount: received, method: 'card' });
+    if (notes.length === 1) {
+      await invoiceAfterPayment(paymentId);
+    }
   }
   return { outcome: 'recorded', status: nextStatus, type, needsRefund: notes.length > 1 };
 }

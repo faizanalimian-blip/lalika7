@@ -3,7 +3,7 @@
 //
 // This is a plain .js file, not a .web.js file: the website and its visitors cannot call it.
 // No money moves. testAll sends no e-mail. test4 makes a real booking row and removes it at the end.
-// test6BookingEmails and test7OtherEmails send REAL e-mails, to MY_EMAIL only: run them on their own.
+// test6BookingEmails, test7OtherEmails and test8Invoice send REAL e-mails, to MY_EMAIL only: run them on their own.
 // The Run button works on the sandbox data: when it has no trips at all, test4 makes a temporary one and removes it.
 // Never returned: secret values, link keys, form tokens, customer data.
 import wixData from 'wix-data';
@@ -18,7 +18,8 @@ import { getSettings } from 'backend/shared/settings';
 import { isFromToday } from 'backend/shared/format';
 import { loadUpcomingTrips } from 'backend/trips/tripList';
 import { loadTripDetail } from 'backend/trips/tripDetail';
-import { sendBalanceReminderEmail, sendHoldExpiredEmail, sendHoldExpiringEmail, sendWaitlistSpotEmail, sentEmails } from 'backend/emails/emails';
+import { TEST_CONTENT, createTestInvoice, findInvoiceFile, invoiceUrl } from 'backend/invoices/invoices';
+import { sendBalanceReminderEmail, sendHoldExpiredEmail, sendHoldExpiringEmail, sendInvoiceEmail, sendWaitlistSpotEmail, sentEmails } from 'backend/emails/emails';
 
 // Who receives the e-mails of test6 and test7: the developer, never the client.
 const MY_EMAIL = 'faizanalimian@gmail.com';
@@ -129,6 +130,11 @@ async function removeTestRows(field, value) {
     const people = await wixData.query('Participants').eq('booking', booking._id).limit(50).find({ suppressAuth: true });
     for (const person of people.items) {
       await wixData.remove('Participants', person._id, { suppressAuth: true });
+    }
+    // Test card payments only make test invoices (TEST-...), never a real number.
+    const invoices = await wixData.query('Invoices').eq('booking', booking._id).eq('isTest', true).limit(50).find({ suppressAuth: true }).catch(() => ({ items: [] }));
+    for (const invoice of invoices.items) {
+      await wixData.remove('Invoices', invoice._id, { suppressAuth: true });
     }
     await wixData.remove('Bookings', booking._id, { suppressAuth: true });
     await syncPlacesBooked(booking.trip);
@@ -263,6 +269,37 @@ export async function test7OtherEmails() {
   await send('Votre place a été libérée', () => sendHoldExpiredEmail({ booking, trip, lead }));
   await send('Le solde de votre séjour est à régler', () => sendBalanceReminderEmail({ booking, trip, lead }));
   await send("Une place s'est libérée", () => sendWaitlistSpotEmail({ trip, person: lead }));
+  return finish();
+}
+
+/**
+ * REAL E-MAIL to MY_EMAIL: "Votre facture", with a made-up invoice marked "FACTURE DE TEST". The link of the report opens
+ * its PDF before the site is published. The row stays in Invoices so the link works, and the next run replaces it.
+ */
+export async function test8Invoice() {
+  const { step, finish } = newReport('8 invoice');
+  let invoice;
+  await step('make the test invoice', async () => {
+    invoice = await createTestInvoice();
+    return invoice.number;
+  });
+  if (invoice) {
+    await step('draw the PDF', async () => {
+      const file = await findInvoiceFile(invoice.accessKey);
+      need(file && file.pdf.length > 1500, 'the PDF is empty');
+      return `${file.filename}, ${file.pdf.length} bytes. Open it here: ${invoiceUrl(invoice, '_functions-dev')}`;
+    });
+    await step('e-mail "Votre facture"', async () => {
+      const sent = await sendInvoiceEmail({
+        booking: { reference: TEST_CONTENT.reference },
+        trip: { title: TEST_TRIP },
+        lead: { firstName: 'Test', lastName: 'Automatique', email: MY_EMAIL, phone: '' },
+        invoice,
+        invoiceUrl: invoiceUrl(invoice, '_functions-dev')
+      });
+      need(sent, 'not taken by Wix (the reason is in the console)');
+    });
+  }
   return finish();
 }
 

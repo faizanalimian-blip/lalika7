@@ -13,6 +13,9 @@ export const DEFAULT_SETTINGS = {
   enabledMethods: ['transfer', 'cheque', 'ancv', 'eusko', 'cash'],
   // Where the e-mail about each new booking goes (typed in the dashboard). Empty: nobody is told.
   notifyEmail: '',
+  // Printed on the automatic invoices (backend/invoices/invoices.js). One of the two empty: no invoice is made.
+  invoiceSeller: '',
+  invoiceVatMention: '',
   ribPdf: '',
   transferInstructions: '',
   chequeInstructions: '',

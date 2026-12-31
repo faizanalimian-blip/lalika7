@@ -15,7 +15,7 @@ const TAG = 'lilika-admin';
 // Never logs what a customer typed, nor the content of an answer. Set DEBUG to false to silence them.
 const DEBUG = true;
 // Tells which version of the code runs on the test site. Change it when the code changes.
-const BUILD = '2026-12-31 photos, payment methods and insurances per trip';
+const BUILD = '2026-12-31 invoices';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // What a clicked button or a sent form carries, for the debug lines: ids and small codes, never a typed text.
 const SAFE_DATA = ['tab', 'lang', 'i', 'kind', 'page', 'size', 'status', 'trip'];
@@ -219,6 +219,23 @@ const EN = {
   'Place gardée pour ce séjour (jours)': 'Place held for this trip (days)',
   'Participants par réservation pour ce séjour': 'Participants per booking for this trip',
   'E-mail des nouvelles inscriptions': 'E-mail for new bookings',
+  'Factures': 'Invoices',
+  'Facture {number}': 'Invoice {number}',
+  'Créer et envoyer la facture': 'Create and send the invoice',
+  'Facture {number} créée et envoyée au client.': 'Invoice {number} created and sent to the customer.',
+  "Facture {number} créée. L'e-mail n'est pas parti : envoyez le PDF au client.": 'Invoice {number} created. The e-mail was not sent: send the PDF to the customer.',
+  'Factures automatiques': 'Automatic invoices',
+  'Une facture numérotée est créée et envoyée au client à chaque règlement reçu.': 'A numbered invoice is made and sent to the customer for each payment received.',
+  'Remplissez les deux champs pour activer les factures. Tant que l\'un des deux est vide, aucune facture n\'est créée.': 'Fill in both fields to turn the invoices on. While one of them is empty, no invoice is made.',
+  'Vos informations sur la facture': 'Your details on the invoice',
+  'Une ligne par information : nom suivi de « Entrepreneur individuel », adresse, SIRET, immatriculation.': 'One line per detail: name followed by "Entrepreneur individuel" (sole trader), address, SIRET number, registration.',
+  'Mention de TVA': 'VAT sentence',
+  'La phrase exacte donnée par votre comptable. Elle est imprimée sur chaque facture.': 'The exact sentence given by your accountant. It is printed on each invoice.',
+  'Facture introuvable.': 'Invoice not found.',
+  'Règlement introuvable.': 'Payment not found.',
+  "Remplissez d'abord la partie « Factures » des paramètres.": 'Fill in the "Factures" (invoices) part of the settings first.',
+  'Ce règlement est à rembourser ou la réservation est annulée : pas de facture automatique.': 'This payment must be refunded or the booking is cancelled: no automatic invoice.',
+  'Impossible de donner un numéro à la facture. Merci de réessayer.': 'The invoice could not be given a number. Please try again.',
   'Un message est envoyé à cette adresse à chaque inscription.': 'A message is sent to this address for each booking.',
   "Aucune adresse : personne n'est prévenu des nouvelles inscriptions.": 'No address: nobody is told about new bookings.',
   "E-mail des nouvelles inscriptions : l'adresse n'est pas valide.": 'E-mail for new bookings: the address is not valid.',
@@ -1331,6 +1348,12 @@ class LilikaAdmin extends HTMLElement {
         // On the bookings tab the trip is the one chosen in the filter right now.
         this._export(target.dataset.kind, target.dataset.scope === 'filter' ? this._filters.tripId : target.dataset.trip || '', target);
         break;
+      case 'invoice-open':
+        this._openInvoice(target.dataset.invoice, target);
+        break;
+      case 'invoice-create':
+        this._createInvoice(target.dataset.payment, target);
+        break;
       case 'waitlist':
         this._toggleWaitlist(target.dataset.trip);
         break;
@@ -1634,8 +1657,44 @@ class LilikaAdmin extends HTMLElement {
     }
   }
 
-  _download(filename, text) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  // One request with its button switched off meanwhile.
+  async _withButton(button, work) {
+    if (this._busy) {
+      return;
+    }
+    this._busy = true;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = this._t('Préparation…');
+    try {
+      await work();
+    } catch (error) {
+      this._say('error', this._errorText(error));
+    } finally {
+      this._busy = false;
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  _openInvoice(id, button) {
+    return this._withButton(button, async () => {
+      const file = await this._rpc('getInvoice', { id });
+      this._download(file.filename, Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0)), 'application/pdf');
+    });
+  }
+
+  _createInvoice(id, button) {
+    return this._withButton(button, async () => {
+      const made = await this._rpc('createInvoice', { id });
+      this._detail = await this._rpc('getBooking', { id: this._detail.booking._id });
+      this._renderContent();
+      this._say('ok', this._t(made.emailed ? 'Facture {number} créée et envoyée au client.' : "Facture {number} créée. L'e-mail n'est pas parti : envoyez le PDF au client.", { number: made.number }));
+    });
+  }
+
+  _download(filename, content, type = 'text/csv;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -1669,6 +1728,8 @@ class LilikaAdmin extends HTMLElement {
     const form = this._formValues();
     const values = {
       notifyEmail: form.notifyEmail,
+      invoiceSeller: form.invoiceSeller,
+      invoiceVatMention: form.invoiceVatMention,
       depositPercent: Number(String(form.depositPercent).replace(',', '.')),
       balanceDaysBefore: Number(form.balanceDaysBefore),
       holdDays: Number(form.holdDays),
@@ -2298,6 +2359,7 @@ class LilikaAdmin extends HTMLElement {
         <button type="button" class="btn secondary small" data-action="export" data-kind="bookings" data-scope="filter">${t('Inscriptions')}</button>
         <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-scope="filter">${t('Participants')}</button>
         <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-scope="filter">${t("Assurés (pour l'assureur)")}</button>
+        <button type="button" class="btn secondary small" data-action="export" data-kind="invoices" data-scope="filter">${t('Factures')}</button>
       </div>
       <div id="results" class="list"></div>
       <div id="pager"></div>`;
@@ -2429,7 +2491,16 @@ class LilikaAdmin extends HTMLElement {
       </div>
       <div class="panel"><h4>${t('Règlements reçus')}</h4>${
         payments.length
-          ? payments.map((p) => this._kv(`${this._date(p.paidAt)} · ${this._methodLabel(p.method, p.methodLabel)}${p.note ? ' · ' + p.note : ''}`, money(p.amount))).join('')
+          ? payments
+              .map((p) => {
+                const button = p.invoice
+                  ? `<button type="button" class="btn secondary small" data-action="invoice-open" data-invoice="${esc(p.invoice._id)}">${t('Facture {number}', { number: p.invoice.number })}</button>`
+                  : p.canInvoice
+                    ? `<button type="button" class="btn secondary small" data-action="invoice-create" data-payment="${esc(p._id)}">${t('Créer et envoyer la facture')}</button>`
+                    : '';
+                return `${this._kv(`${this._date(p.paidAt)} · ${this._methodLabel(p.method, p.methodLabel)}${p.note ? ' · ' + p.note : ''}`, money(p.amount))}${button ? `<div class="btns" style="margin:4px 0 12px">${button}</div>` : ''}`;
+              })
+              .join('')
           : `<p class="sub">${t('Aucun règlement enregistré.')}</p>`
       }</div>
       <div class="panel" id="actions"></div>
@@ -2556,6 +2627,8 @@ class LilikaAdmin extends HTMLElement {
     };
     const values = {
       notifyEmail: read('s-notifyEmail'),
+      invoiceSeller: read('s-invoiceSeller'),
+      invoiceVatMention: read('s-invoiceVatMention'),
       depositPercent: read('s-depositPercent'),
       balanceDaysBefore: read('s-balanceDaysBefore'),
       holdDays: read('s-holdDays'),
@@ -2583,6 +2656,10 @@ class LilikaAdmin extends HTMLElement {
           ${number('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne', 1, 60)}
           ${number('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum', 1, 50)}</div>
         <label class="field"><span>${t('E-mail des nouvelles inscriptions')}</span><input id="s-notifyEmail" type="email" value="${esc(values.notifyEmail || '')}" maxlength="120" autocomplete="off"><small>${t(saved.notifyEmail ? 'Un message est envoyé à cette adresse à chaque inscription.' : "Aucune adresse : personne n'est prévenu des nouvelles inscriptions.")}</small></label>
+        <h4 style="margin-top:8px">${t('Factures automatiques')}</h4>
+        <p class="sub" style="margin-bottom:12px">${t(saved.invoiceSeller && saved.invoiceVatMention ? 'Une facture numérotée est créée et envoyée au client à chaque règlement reçu.' : "Remplissez les deux champs pour activer les factures. Tant que l'un des deux est vide, aucune facture n'est créée.")}</p>
+        <label class="field"><span>${t('Vos informations sur la facture')}</span><textarea id="s-invoiceSeller" rows="6" maxlength="600">${esc(values.invoiceSeller || '')}</textarea><small>${t('Une ligne par information : nom suivi de « Entrepreneur individuel », adresse, SIRET, immatriculation.')}</small></label>
+        <label class="field"><span>${t('Mention de TVA')}</span><input id="s-invoiceVatMention" value="${esc(values.invoiceVatMention || '')}" maxlength="200" autocomplete="off"><small>${t('La phrase exacte donnée par votre comptable. Elle est imprimée sur chaque facture.')}</small></label>
         <h4 style="margin-top:8px">${t('Moyens de règlement proposés')}</h4>
         <div class="checks">${methods
           .map((m) => `<label><input type="checkbox" name="method" value="${esc(m.value)}"${values.enabledMethods.includes(m.value) ? ' checked' : ''}>${esc(this._methodLabel(m.value, m.label))}</label>`)

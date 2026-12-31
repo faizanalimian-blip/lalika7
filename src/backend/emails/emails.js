@@ -208,6 +208,23 @@ export async function sendPaymentReceivedEmail(details) {
   }
 }
 
+/** "lilika_invoice": the link to the PDF of an invoice. */
+export async function sendInvoiceEmail({ booking, trip, lead, invoice, invoiceUrl }) {
+  try {
+    return await sendEmail('invoice', toRecipient(lead), {
+      firstName: lead.firstName,
+      invoiceNumber: invoice.number,
+      invoiceAmount: formatMoney(Number(invoice.amount) || 0),
+      tripTitle: trip.title,
+      reference: booking.reference,
+      invoiceUrl
+    });
+  } catch (error) {
+    console.error('[emails] invoice e-mail failed', (error && error.message) || error);
+    return false;
+  }
+}
+
 /** Variables of "lilika_hold_expiring": the held place ends soon and nothing was received. */
 export function holdExpiringVariables({ booking, trip, lead, settings }) {
   return {

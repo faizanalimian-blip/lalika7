@@ -17,6 +17,7 @@ import { INSTRUCTION_KEYS, METHOD_LABELS, OFFLINE_METHODS } from 'backend/paymen
 import { balancePath, ensureBalanceKey } from 'backend/payments/balance';
 import { SITE_URL } from 'backend/emails/emails';
 import { cancelBookingByAdmin, recordPayment } from 'backend/payments/payments';
+import { INVOICES, createInvoice, invoiceFile, invoiceProblem } from 'backend/invoices/invoices';
 import { ACTIVE_STATUSES, getPlacesLeft, withLivePlaces } from 'backend/bookings/places';
 import { getSettings, saveSettings } from 'backend/shared/settings';
 import { notifyWaitlists } from 'backend/bookings/waitlistNotify';
@@ -155,7 +156,7 @@ const runAdminGetBooking = traced('adminGetBooking', async (bookingId) => {
   if (!booking) {
     throw new Error('Réservation introuvable.');
   }
-  const [trip, participants, payments] = await Promise.all([
+  const [trip, participants, payments, invoices, settings] = await Promise.all([
     getRow(TRIPS, idOf(booking.trip)),
     wixData.query(PARTICIPANTS).eq('booking', booking._id).limit(50).find({ suppressAuth: true }),
     wixData
@@ -165,8 +166,11 @@ const runAdminGetBooking = traced('adminGetBooking', async (bookingId) => {
       .limit(100)
       .find({ suppressAuth: true })
       // The collection does not exist until it is created in the CMS: show no payments, not an error.
-      .catch(() => ({ items: [] }))
+      .catch(() => ({ items: [] })),
+    wixData.query(INVOICES).eq('booking', booking._id).limit(100).find({ suppressAuth: true }).catch(() => ({ items: [] })),
+    getSettings()
   ]);
+  const invoiceOf = new Map(invoices.items.map((invoice) => [invoice.payment, { _id: invoice._id, number: invoice.number }]));
   return {
     booking: {
       ...summary(booking, trip),
@@ -209,7 +213,9 @@ const runAdminGetBooking = traced('adminGetBooking', async (bookingId) => {
       amount: Number(payment.amount) || 0,
       paidText: longDate(payment.paidAt),
       paidAt: momentOf(payment.paidAt),
-      note: payment.note || ''
+      note: payment.note || '',
+      invoice: invoiceOf.get(payment._id) || null,
+      canInvoice: !invoiceOf.has(payment._id) && !invoiceProblem({ booking, payment, settings })
     })),
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
   };
@@ -221,6 +227,27 @@ const runAdminRecordPayment = traced('adminRecordPayment', async (request = {}) 
   recordPayment({ bookingId: request.bookingId, amount: request.amount, method: request.method, note: request.note })
 );
 export const adminRecordPayment = webMethod(Permissions.Admin, async (request) => answer(() => runAdminRecordPayment(request)));
+
+/** The PDF of an invoice, for the dashboard. */
+const asDownload = (invoice) => {
+  const { filename, pdf } = invoiceFile(invoice);
+  return { filename, base64: pdf.toString('base64') };
+};
+const runAdminGetInvoice = traced('adminGetInvoice', async (invoiceId) => {
+  const invoice = await getRow(INVOICES, String(invoiceId || ''));
+  if (!invoice) {
+    throw new Error('Facture introuvable.');
+  }
+  return asDownload(invoice);
+});
+export const adminGetInvoice = webMethod(Permissions.Admin, async (invoiceId) => answer(() => runAdminGetInvoice(invoiceId)));
+
+/** Makes the invoice of a payment that has none, and sends it to the customer. */
+const runAdminCreateInvoice = traced('adminCreateInvoice', async (paymentId) => {
+  const { invoice, emailed } = await createInvoice(String(paymentId || ''));
+  return { number: invoice.number, emailed };
+});
+export const adminCreateInvoice = webMethod(Permissions.Admin, async (paymentId) => answer(() => runAdminCreateInvoice(paymentId)));
 
 /** Cancels a booking and gives its places back. */
 const runAdminCancelBooking = traced('adminCancelBooking', async (request = {}) => {
@@ -351,16 +378,17 @@ const PARTICIPANT_COLUMNS = [
   'Référence', 'Statut', 'Séjour', 'Dates du séjour', 'Contact principal', 'Prénom', 'Nom', 'E-mail', 'Téléphone',
   'Date de naissance', 'Lieu de naissance', 'Adresse', 'Code postal', 'Ville', 'Personne à prévenir', 'Téléphone urgence', 'Notes'
 ];
+const INVOICE_COLUMNS = ['Numéro', 'Date', 'Type', 'Client', 'Réservation', 'Séjour', 'Montant', 'Mode de règlement'];
 const INSURED_COLUMNS = [...PARTICIPANT_COLUMNS.slice(0, 4), 'Assurance', 'Montant assurance', ...PARTICIPANT_COLUMNS.slice(5, 14)];
 
 /**
  * A CSV file the dashboard downloads. kind: "bookings" (every booking), "participants" (the people of the
  * bookings that hold places) or "insured" (the people of the confirmed bookings that took an insurance,
- * the list sent to the insurer). tripId limits it to one trip.
+ * the list sent to the insurer) or "invoices" (every invoice, without the test ones). tripId limits it to one trip.
  */
 const runAdminExportCsv = traced('adminExportCsv', async (request = {}) => {
   const kind = String(request.kind || '');
-  if (!['bookings', 'participants', 'insured'].includes(kind)) {
+  if (!['bookings', 'participants', 'insured', 'invoices'].includes(kind)) {
     throw new Error('Export inconnu.');
   }
   const tripId = request.tripId ? String(request.tripId) : '';
@@ -382,6 +410,26 @@ const runAdminExportCsv = traced('adminExportCsv', async (request = {}) => {
   });
   const tripOf = (booking) => trips.get(idOf(booking.trip)) || {};
   const datesOf = (trip) => (trip.startDate ? formatDateRange(trip.startDate, trip.endDate || trip.startDate) : '');
+
+  if (kind === 'invoices') {
+    const ofBooking = new Map(bookings.map((booking) => [booking._id, booking]));
+    const [invoices, payments] = await Promise.all([
+      fetchAll(() => wixData.query(INVOICES).ne('isTest', true).ascending('number')),
+      fetchAll(() => wixData.query(PAYMENTS))
+    ]);
+    const methodOf = new Map(payments.map((payment) => [payment._id, METHOD_LABELS[payment.method] || payment.method || '']));
+    // Without a trip chosen, the invoices of a booking that no longer exists are listed too.
+    const rows = invoices
+      .filter((invoice) => !tripId || ofBooking.has(idOf(invoice.booking)))
+      .map((invoice) => {
+        const content = invoice.content || {};
+        return [
+          invoice.number, shortDate(invoice.issuedAt), content.title || '', invoice.customerName || '', invoice.reference || '',
+          ((content.lines || [])[0] || {}).label || '', round2(Number(invoice.amount) || 0), methodOf.get(invoice.payment) || ''
+        ];
+      });
+    return { filename: `factures-${tripName}-${day}.csv`, csv: toCsv(INVOICE_COLUMNS, rows), count: rows.length };
+  }
 
   if (kind === 'bookings') {
     const rows = bookings.map((booking) => {
@@ -429,7 +477,8 @@ export const adminExportCsv = webMethod(Permissions.Admin, async (request) => an
 // ---------------------------------------------------------------------------------------------
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const EDITABLE_SETTINGS = ['notifyEmail', 'depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking', 'enabledMethods', ...Object.values(INSTRUCTION_KEYS)];
+const INVOICE_SETTINGS = { invoiceSeller: ['Vos informations sur la facture', 600], invoiceVatMention: ['Mention de TVA', 200] };
+const EDITABLE_SETTINGS = ['notifyEmail', ...Object.keys(INVOICE_SETTINGS), 'depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking', 'enabledMethods', ...Object.values(INSTRUCTION_KEYS)];
 
 function settingsForScreen(settings) {
   const values = {};
@@ -471,6 +520,18 @@ const runAdminSaveSettings = traced('adminSaveSettings', async (values = {}) => 
     throw new Error("E-mail des nouvelles inscriptions : l'adresse n'est pas valide.");
   }
   changes.notifyEmail = notifyEmail;
+
+  Object.entries(INVOICE_SETTINGS).forEach(([key, [label, max]]) => {
+    // A dashboard still open with the version before the invoices does not send these fields: they are kept.
+    if (values[key] === undefined) {
+      return;
+    }
+    const text = String(values[key] || '').trim();
+    if (text.length > max) {
+      throw new Error(`${label} : ${max} caractères au plus.`);
+    }
+    changes[key] = text;
+  });
 
   const methods = Array.isArray(values.enabledMethods) ? values.enabledMethods : [];
   if (methods.some((method) => !OFFLINE_METHODS.includes(method))) {
