@@ -1880,7 +1880,9 @@ class LilikaAdmin extends HTMLElement {
     }
     const { image, photos } = this._editor.draft;
     const pictures = (typed) => String(typed || '').split(/\s+/).filter((address) => /^https:\/\//i.test(address)).map(safeHref).filter(Boolean);
-    const show = (address) => `<img src="${esc(address)}" alt="" loading="lazy">`;
+    // Wix makes a small copy of its own photos: the originals can weigh several MB.
+    const small = (address) => (/^https:\/\/static\.wixstatic\.com\/media\/[^/?#]+$/.test(address) ? `${address}/v1/fill/w_560,h_360,al_c,q_80/photo.jpg` : address);
+    const show = (address) => `<img src="${esc(small(address))}" alt="" loading="lazy">`;
     box.innerHTML = pictures(image).slice(0, 1).map(show).join('');
     const others = this._root.getElementById('e-photos-list');
     if (others) {
