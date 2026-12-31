@@ -193,11 +193,22 @@ function shortBio(guide) {
 
 const meeting = (day, time, place) => ({ when: [formatWeekday(day), time].filter(Boolean).join(', '), place: place || '' });
 
-// The main photo, then the others (Trips.photos, a gallery), cut to the size of the frame by Wix.
+// The main photo, then the others (Trips.photos, a gallery): `src` is cut to the size of the frame by Wix,
+// `original` is the media address that a Wix gallery needs.
 function photosOf(trip) {
   const others = (Array.isArray(trip.photos) ? trip.photos : []).map((item) => (typeof item === 'string' ? item : (item && item.type !== 'video' && item.src) || ''));
-  const addresses = [trip.image, ...others].map(toStaticImageUrl).filter(Boolean);
-  return [...new Set(addresses)].map((address) => ({ src: `${address}/v1/fill/w_1366,h_846,al_c,q_85/lilika.jpg`, alt: trip.title || '' }));
+  const originals = new Map();
+  [trip.image, ...others].forEach((original) => {
+    const address = toStaticImageUrl(original);
+    if (address && !originals.has(address)) {
+      originals.set(address, original);
+    }
+  });
+  return [...originals].map(([address, original]) => ({
+    src: `${address}/v1/fill/w_1366,h_846,al_c,q_85/lilika.jpg`,
+    original,
+    alt: trip.title || ''
+  }));
 }
 
 /** The whole page of one trip. Throws our own sentence when the trip is hidden, over or unknown. */

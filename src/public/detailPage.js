@@ -5,8 +5,10 @@
 // If an element is deleted and made again it gets a new ID: change it here.
 // The section "Informations utiles" is the custom element #customElement1:
 //   Choose Source > Velo file > lilika-trip-info.js, tag name: lilika-trip-info
-// Several photos: a custom element #tripPhotos on the main photo, same size (lilika-trip-photos.js, tag
-// lilika-trip-photos). Without it, the page shows the main photo only.
+// Several photos: an element with the ID #tripPhotos on the main photo, same size. Two kinds work:
+//   a Wix gallery (set it "Hidden" so its sample photos never show), or
+//   a custom element (lilika-trip-photos.js, tag lilika-trip-photos).
+// Without it, the page shows the main photo only.
 import wixLocation from 'wix-location-frontend';
 import wixSeo from 'wix-seo-frontend';
 import wixWindow from 'wix-window-frontend';
@@ -156,9 +158,21 @@ export async function initDetailPage($w) {
   }
   attempt('photos', () => {
     const gallery = $w(PHOTOS_ELEMENT);
-    if (typeof gallery.setAttribute === 'function' && trip.photos.length) {
-      gallery.setAttribute('photos', JSON.stringify(trip.photos));
+    const isWixGallery = /gallery/i.test(String(gallery.type || ''));
+    if (!trip.photos.length) {
+      debug('this trip has no photo');
+      if (isWixGallery) {
+        gallery.hide();
+      }
+    } else if (isWixGallery) {
+      gallery.items = trip.photos.map((photo) => ({ type: 'image', src: photo.original, alt: photo.alt }));
+      gallery.show();
       $w('#image103').hide();
+      debug('Wix gallery filled | photos:', trip.photos.length);
+    } else if (typeof gallery.setAttribute === 'function') {
+      gallery.setAttribute('photos', JSON.stringify(trip.photos.map(({ src, alt }) => ({ src, alt }))));
+      $w('#image103').hide();
+      debug('photo element filled | photos:', trip.photos.length);
     } else {
       debug('no gallery on the page (#tripPhotos): only the main photo is shown');
     }
