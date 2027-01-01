@@ -493,7 +493,8 @@ function settingsForScreen(settings) {
   return {
     values,
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value], instructionsKey: INSTRUCTION_KEYS[value] })),
-    ribUrl: settings.ribUrl || ''
+    ribUrl: settings.ribUrl || '',
+    rieUrl: settings.rieUrl || ''
   };
 }
 

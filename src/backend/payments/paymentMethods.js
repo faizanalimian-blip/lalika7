@@ -37,8 +37,20 @@ export const INSTRUCTION_KEYS = {
 // text is still empty, the visitor reads this sentence instead of an empty box.
 export const FALLBACK_INSTRUCTIONS = 'Lilika vous communique très prochainement les informations de règlement.';
 
-// With a RIB uploaded, a transfer needs no "we will contact you": the customer downloads the RIB.
-export const RIB_INSTRUCTIONS = 'Indiquez votre référence de réservation en libellé du virement.';
+// The methods with a file to download: the RIB for a bank transfer, the RIE for an eusko transfer. With the file
+// uploaded, the customer needs no "we will contact you". Caroline wants the same text for both, only the file changes.
+export const METHOD_DOCUMENTS = {
+  transfer: {
+    urlKey: 'ribUrl',
+    label: 'Télécharger le RIB (PDF)',
+    text: "Merci d'effectuer un virement bancaire. Indiquez votre référence de réservation en libellé du virement."
+  },
+  eusko: {
+    urlKey: 'rieUrl',
+    label: 'Télécharger le RIE (PDF)',
+    text: "Merci d'effectuer un virement eusko. Indiquez votre référence de réservation en libellé du virement."
+  }
+};
 
 export const CARD_INSTRUCTIONS = 'Vous payez juste après, en toute sécurité, sans quitter cette page.';
 
@@ -50,12 +62,13 @@ export function instructionsFor(settings, method) {
   if (own) {
     return own;
   }
-  return method === 'transfer' && settings.ribUrl ? RIB_INSTRUCTIONS : FALLBACK_INSTRUCTIONS;
+  return documentFor(settings, method) ? METHOD_DOCUMENTS[method].text : FALLBACK_INSTRUCTIONS;
 }
 
-// A file the customer can open to pay by this method (today only the RIB of a transfer).
+// A file the customer can open to pay by this method, or null.
 export function documentFor(settings, method) {
-  return method === 'transfer' && settings.ribUrl ? { label: 'Télécharger le RIB (PDF)', url: settings.ribUrl } : null;
+  const file = METHOD_DOCUMENTS[method];
+  return file && settings[file.urlKey] ? { label: file.label, url: settings[file.urlKey] } : null;
 }
 
 // The same instructions for an e-mail, where a button is not possible: the address follows the text.

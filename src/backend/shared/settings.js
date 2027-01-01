@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   invoiceSeller: '',
   invoiceVatMention: '',
   ribPdf: '',
+  riePdf: '',
   transferInstructions: '',
   chequeInstructions: '',
   ancvInstructions: '',
@@ -67,8 +68,9 @@ export async function getSettings() {
       settings[key] = value;
     }
   });
-  // The RIB (bank details) as a PDF the customer can download. Empty when none is uploaded.
+  // The RIB (bank) and the RIE (eusko) as PDFs the customer can download. Empty when none is uploaded.
   settings.ribUrl = toStaticFileUrl(settings.ribPdf);
+  settings.rieUrl = toStaticFileUrl(settings.riePdf);
   return settings;
 }
 

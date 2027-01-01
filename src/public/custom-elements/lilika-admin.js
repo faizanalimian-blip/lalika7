@@ -429,8 +429,10 @@ const EN = {
   'Informations de règlement montrées au client': 'Payment information shown to the customer',
   "Ce texte apparaît sur la page de réservation et dans l'e-mail. Laissez vide pour afficher « Lilika vous communique très prochainement les informations de règlement ».": 'This text appears on the booking page and in the e-mail. Leave it empty to show the French message "Lilika vous communique très prochainement les informations de règlement" (Lilika will send the payment details very soon).',
   'RIB à télécharger : {link}': 'Bank details (RIB) to download: {link}',
+  'RIE à télécharger : {link}': 'Eusko details (RIE) to download: {link}',
   'voir le fichier': 'see the file',
   "Le RIB (PDF) s'ajoute dans le champ « ribPdf » des paramètres du site.": 'The RIB (PDF) is added in the "ribPdf" field of the site settings.',
+  "Le RIE (PDF) s'ajoute dans le champ « riePdf » des paramètres du site.": 'The RIE (PDF) is added in the "riePdf" field of the site settings.',
   'Enregistrer les paramètres': 'Save settings',
   'Enregistrement…': 'Saving…',
   "Paramètres enregistrés. Ils s'appliquent tout de suite à la page de réservation.": 'Settings saved. They apply to the booking page right away.',
@@ -2642,12 +2644,19 @@ class LilikaAdmin extends HTMLElement {
   }
 
   _renderSettings() {
-    const { values: saved, methods, ribUrl } = this._settings;
+    const { values: saved, methods, ribUrl, rieUrl } = this._settings;
     const values = this._settingsDraft || saved;
     const t = (key, extra) => esc(this._t(key, extra));
     const number = (key, label, hint, min, max, step = 1) =>
       `<label class="field"><span>${t(label)}</span><input id="s-${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(values[key])}"><small>${t(hint)}</small></label>`;
-    const link = safeHref(ribUrl) ? `<a href="${esc(safeHref(ribUrl))}" target="_blank" rel="noopener">${t('voir le fichier')}</a>` : '';
+    const fileNote = (url, withFile, withoutFile) => {
+      const link = safeHref(url) ? `<a href="${esc(safeHref(url))}" target="_blank" rel="noopener">${t('voir le fichier')}</a>` : '';
+      return `<small>${link ? this._tx(withFile, { link }) : t(withoutFile)}</small>`;
+    };
+    const fileNotes = {
+      transfer: fileNote(ribUrl, 'RIB à télécharger : {link}', "Le RIB (PDF) s'ajoute dans le champ « ribPdf » des paramètres du site."),
+      eusko: fileNote(rieUrl, 'RIE à télécharger : {link}', "Le RIE (PDF) s'ajoute dans le champ « riePdf » des paramètres du site.")
+    };
     this._content.innerHTML = `<div class="panel"><h3 style="margin-bottom:16px">${t('Paramètres')}</h3>
       <form data-submit="save-settings" novalidate>
         <div class="form-row" style="grid-template-columns:repeat(4,minmax(0,1fr))">
@@ -2668,9 +2677,7 @@ class LilikaAdmin extends HTMLElement {
         <p class="sub" style="margin-bottom:12px">${t("Ce texte apparaît sur la page de réservation et dans l'e-mail. Laissez vide pour afficher « Lilika vous communique très prochainement les informations de règlement ».")}</p>
         ${methods
           .map(
-            (m) => `<label class="field"><span>${esc(this._methodLabel(m.value, m.label))}</span><textarea id="s-${esc(m.instructionsKey)}" maxlength="1000">${esc(values[m.instructionsKey] || '')}</textarea>${
-              m.value === 'transfer' ? `<small>${link ? this._tx('RIB à télécharger : {link}', { link }) : t("Le RIB (PDF) s'ajoute dans le champ « ribPdf » des paramètres du site.")}</small>` : ''
-            }</label>`
+            (m) => `<label class="field"><span>${esc(this._methodLabel(m.value, m.label))}</span><textarea id="s-${esc(m.instructionsKey)}" maxlength="1000">${esc(values[m.instructionsKey] || '')}</textarea>${fileNotes[m.value] || ''}</label>`
           )
           .join('')}
         <button type="submit" class="btn" id="saveButton">${t('Enregistrer les paramètres')}</button>
